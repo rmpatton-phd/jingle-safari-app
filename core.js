@@ -1,6 +1,7 @@
-export const columns = ['display_id','name','address','city','state','zip','display_type','admission','music_fm_mhz','hours_local','start_date','end_date','test_window_status','source_type','source_url','source_date','secondary_source_url','notes','checked_on','season'];
+export const columns = ['display_id','name','address','city','state','zip','display_type','admission','music_fm_mhz','hours_local','start_date','end_date','test_window_status','source_type','source_url','source_date','secondary_source_url','notes','checked_on','season','latitude','longitude'];
 export const addressOf = r => [r.address,r.city,r.state,r.zip].filter(Boolean).join(', ');
 export const labelOf = r => r.name || r.address;
+export function coordinatesOf(r){if(r.latitude==null||r.longitude==null||String(r.latitude).trim()===''||String(r.longitude).trim()==='')return null;const lat=Number(r.latitude),lon=Number(r.longitude);return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180?[lon,lat]:null;}
 export function parseCSV(input) {
   const rows=[]; let row=[],cell='',quoted=false,closed=false;
   const s=input.replace(/^\uFEFF/,'');
@@ -75,3 +76,4 @@ export function optimize({matrix,start=0,end=0,candidates,must=[],budget,dwell})
   return {order,...routeTotal(order,matrix,start,end,dwell)};
 }
 export const navURL=(provider,addr)=>provider==='apple'?'https://maps.apple.com/?'+new URLSearchParams({daddr:addr,dirflg:'d'}):'https://www.google.com/maps/dir/?'+new URLSearchParams({api:'1',destination:addr,travelmode:'driving'});
+

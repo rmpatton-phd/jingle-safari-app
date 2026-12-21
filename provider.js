@@ -22,3 +22,15 @@ export function staticMap(points,token,numbered=false){
   const pins=points.slice(0,25).map((p,i)=>'pin-s'+(numbered&&i<10?'-'+(i===0?'s':i):'')+'+'+(i===0&&numbered?'166fbe':'b42d35')+'('+p.map(x=>x.toFixed(5)).join(',')+')').join(',');
   return base+'/styles/v1/mapbox/streets-v12/static/'+pins+'/auto/640x330?'+new URLSearchParams({access_token:token,padding:'35',attribution:'true',logo:'true'});
 }
+
+export function validPublicToken(value){return typeof value==='string'&&/^pk\.[A-Za-z0-9._-]+$/.test(value);}
+export async function loadMapConfig(fetcher=fetch){
+  try{const r=await fetcher('./map-config.json',{cache:'no-store',signal:AbortSignal.timeout(6000)});if(!r.ok)return '';const c=await r.json();return validPublicToken(c.mapboxPublicToken)?c.mapboxPublicToken:'';}catch{return '';}
+}
+// Temporary geocoding results are held only in the current JS session, never exported or persisted.
+export function createSessionGeocoder(lookup=geocode){
+ const cache=new Map();
+ const locate=async(address,token,options={})=>{const key=JSON.stringify([address,options.strict!==false,token]);if(cache.has(key))return cache.get(key);const value=await lookup(address,token,options);cache.set(key,value);return value;};
+ locate.clear=()=>cache.clear();return locate;
+}
+
