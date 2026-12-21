@@ -77,3 +77,5 @@ export function optimize({matrix,start=0,end=0,candidates,must=[],budget,dwell})
 }
 export const navURL=(provider,addr)=>provider==='apple'?'https://maps.apple.com/?'+new URLSearchParams({daddr:addr,dirflg:'d'}):'https://www.google.com/maps/dir/?'+new URLSearchParams({api:'1',destination:addr,travelmode:'driving'});
 
+
+export const mapLookupURL=(provider,target)=>provider==='apple'?'https://maps.apple.com/?'+new URLSearchParams({q:target}):'https://www.google.com/maps/search/?'+new URLSearchParams({api:'1',query:target});

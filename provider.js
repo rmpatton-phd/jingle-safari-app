@@ -27,7 +27,7 @@ export function assessAddress(feature,record){
  const result={coords:c.slice(0,2),label,confidence:m.confidence||'unknown',accuracy:p.coordinates?.accuracy||'unknown'};
  const localityConflict=m.place==='unmatched'||m.postcode==='unmatched'||m.locality==='unmatched';
  const exactOrHigh=['exact','high'].includes(m.confidence);
- const match=(sameStreet||explicitMatch)&&m.street!=='unmatched';
+ const match=(sameStreet||(!actual&&explicitMatch))&&m.street!=='unmatched';
  // Medium confidence can be safe when actual number and street agree and no supplied locality conflicts.
  const accuracyOk=!['street','intersection','approximate'].includes(result.accuracy);
  if(accuracyOk&&!localityConflict&&match&&(exactOrHigh||m.confidence==='medium'))return {...result,accepted:true,quality:m.confidence==='medium'||m.address_number==='plausible'||result.accuracy==='interpolated'?'Estimated address match':'Address matched'};
@@ -79,3 +79,18 @@ export function createSessionGeocoder(lookup=geocode){
  locate.clear=()=>cache.clear();return locate;
 }
 
+
+// Convert an explicitly reviewed temporary candidate into a single storage-authorized
+// permanent lookup. Never export the temporary coordinate itself.
+export function distanceMeters(a,b){
+ const rad=Math.PI/180,lat1=a[1]*rad,lat2=b[1]*rad;
+ const h=Math.sin((lat2-lat1)/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin((b[0]-a[0])*rad/2)**2;
+ return 6371000*2*Math.asin(Math.sqrt(Math.min(1,h)));
+}
+export async function permanentReviewedLocation(address,record,candidate,token,fetcher=fetch){
+ if(!validCoords(candidate?.coords)||!candidate.label||!['rooftop','parcel','point','interpolated'].includes(candidate.accuracy))throw Error('Review a precise address match first.');
+ const j=await request('/search/geocode/v6/forward',{access_token:token,autocomplete:'false',permanent:'true',country:'US',types:'address',limit:'5',q:String(address).trim().replace(/\s+/g,' ')},fetcher);
+ const matches=(j.features||[]).map(f=>assessAddress(f,record)).filter(v=>v&&['rooftop','parcel','point','interpolated'].includes(v.accuracy)&&normalizeAddressPart(v.label)===normalizeAddressPart(candidate.label)&&distanceMeters(v.coords,candidate.coords)<=25);
+ if(matches.length!==1)throw Error('Permanent lookup did not reproduce the reviewed pin uniquely. Nothing saved. Use the session-only option or enter independently sourced coordinates.');
+ return matches[0].coords;
+}
