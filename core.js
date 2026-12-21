@@ -1,0 +1,77 @@
+export const columns = ['display_id','name','address','city','state','zip','display_type','admission','music_fm_mhz','hours_local','start_date','end_date','test_window_status','source_type','source_url','source_date','secondary_source_url','notes','checked_on','season'];
+export const addressOf = r => [r.address,r.city,r.state,r.zip].filter(Boolean).join(', ');
+export const labelOf = r => r.name || r.address;
+export function parseCSV(input) {
+  const rows=[]; let row=[],cell='',quoted=false,closed=false;
+  const s=input.replace(/^\uFEFF/,'');
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(quoted){if(c==='"'){if(s[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}else cell+=c;continue;}
+    if(c === '"' && cell==='' && !closed){quoted=true;continue;}
+    if(c===','){row.push(cell);cell='';closed=false;continue;}
+    if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell='';closed=false;continue;}
+    if(closed||c==='"')throw Error('Invalid CSV quoting near row '+(rows.length+1));
+    cell+=c;
+  }
+  if(quoted)throw Error('Unclosed quoted CSV field.');
+  row.push(cell);if(row.some(x=>x.trim()))rows.push(row);
+  if(rows.length<2)throw Error('Select a CSV with a header and at least one display.');
+  const headers=rows.shift().map(h=>h.trim().toLowerCase());
+  if(headers.some(h=>!h)||new Set(headers).size!==headers.length)throw Error('Empty or duplicate column names.');
+  if(!headers.includes('address'))throw Error('CSV needs an address column. City and state are recommended.');
+  const data=[],issues=[],ids=new Set(),addresses=new Set();
+  rows.forEach((values,i)=>{
+    if(values.length!==headers.length){issues.push('Row '+(i+2)+': wrong column count.');return;}
+    const r=Object.fromEntries(headers.map((h,j)=>[h,values[j]])); 
+    if(!r.address?.trim()){issues.push('Row '+(i+2)+': missing address.');return;}
+    const k=addressOf(r).trim().toLowerCase().replace(/\s+/g,' ');
+    if(addresses.has(k)){issues.push('Row '+(i+2)+': duplicate address.');return;}
+    r.display_id=r.display_id?.trim()||'JS-'+hash(k);
+    if(ids.has(r.display_id)){issues.push('Row '+(i+2)+': duplicate ID.');return;}
+    ids.add(r.display_id);addresses.add(k);data.push(r);
+  });
+  if(!data.length)throw Error('No valid display rows.');
+  return {data,headers:[...headers,...columns.filter(c=>!headers.includes(c))],issues};
+}
+export function hash(str){let n=2166136261;for(const c of str){n=Math.imul(n^c.charCodeAt(0),16777619);}return (n>>>0).toString(36);}
+export function keyOf(r){return hash(String(r.display_id)+'|'+addressOf(r).toLowerCase());}
+export function serializeCSV(rows,headers=columns){
+  const q=x=>'"'+String(x??'').replaceAll('"','""')+'"';
+  return '\uFEFF'+[headers,...rows.map(r=>headers.map(h=>r[h]))].map(r=>r.map(q).join(',')).join('\r\n')+'\r\n';
+}
+export function availability(r,date){
+  const valid=x=>!x||(/^\d{4}-\d{2}-\d{2}$/.test(x)&&!Number.isNaN(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x);
+  if(!valid(date)||!date||!valid(r.start_date)||!valid(r.end_date)||(r.start_date&&r.end_date&&r.start_date>r.end_date))return 'unknown';
+  if((r.start_date&&date<r.start_date)||(r.end_date&&date>r.end_date)||r.test_window_status==='closed_before_test'&&!r.end_date)return 'closed';
+  if(r.test_window_status==='recheck_specific_date'||!r.end_date)return 'unknown';
+  return 'scheduled';
+}
+export function routeTotal(order,matrix,start,end,dwell){
+  const path=[start,...order,end];let drive=0;
+  for(let i=1;i<path.length;i++){const v=path[i]===path[i-1]?0:matrix[path[i-1]]?.[path[i]];if(typeof v!=='number'||!Number.isFinite(v)||v<0)return {drive:Infinity,total:Infinity};drive+=v;}
+  return {drive,total:drive+dwell*60*order.length};
+}
+export function optimize({matrix,start=0,end=0,candidates,must=[],budget,dwell}){
+  if(!must.every(i=>candidates.includes(i)))return {error:'A must-see is unavailable under the selected filters.'};
+  if(must.length>10)return {error:'Alpha supports up to 10 must-see stops per plan.'};
+  const cost=o=>routeTotal(o,matrix,start,end,dwell).total;
+  // Exact dynamic programming for mandatory stops. Then least-cost insertions, with 2-opt improvement.
+  let order=[];
+  if(must.length){
+    const n=must.length,states=new Map();
+    const edge=(a,b)=>a===b?0:typeof matrix[a]?.[b]==='number'&&Number.isFinite(matrix[a][b])&&matrix[a][b]>=0?matrix[a][b]:Infinity;
+    for(let i=0;i<n;i++)states.set((1<<i)+':'+i,{cost:edge(start,must[i]),path:[must[i]]});
+    for(let mask=1;mask<(1<<n);mask++)for(let j=0;j<n;j++){const prev=states.get(mask+':'+j);if(!prev||!Number.isFinite(prev.cost))continue;for(let k=0;k<n;k++){if(mask&(1<<k))continue;const m=mask|(1<<k),key=m+':'+k,c=prev.cost+edge(must[j],must[k]);if(c<(states.get(key)?.cost??Infinity))states.set(key,{cost:c,path:[...prev.path,must[k]]});}}
+    let best=Infinity;for(let j=0;j<n;j++){const st=states.get(((1<<n)-1)+':'+j);if(st&&st.cost+edge(must[j],end)<best){best=st.cost+edge(must[j],end);order=st.path;}}
+    if(order.length!==must.length||cost(order)>budget*60)return {error:'Must-sees do not fit within the time budget (including return and viewing), or a road leg is unavailable.'};
+  }
+  while(true){
+    let best=null;
+    for(const i of candidates){if(order.includes(i))continue;for(let j=0;j<=order.length;j++){const next=[...order.slice(0,j),i,...order.slice(j)],t=cost(next);if(t<=budget*60&&(!best||t<best.t))best={next,t};}}
+    if(!best)break;order=best.next;
+    let changed=true;while(changed){changed=false;outer:for(let a=0;a<order.length-1;a++)for(let b=a+1;b<order.length;b++){const next=[...order.slice(0,a),...order.slice(a,b+1).reverse(),...order.slice(b+1)];if(cost(next)+0.01<cost(order)){order=next;changed=true;break outer;}}}
+  }
+  if(!order.length)return {error:'No eligible display fits this time budget and route.'};
+  return {order,...routeTotal(order,matrix,start,end,dwell)};
+}
+export const navURL=(provider,addr)=>provider==='apple'?'https://maps.apple.com/?'+new URLSearchParams({daddr:addr,dirflg:'d'}):'https://www.google.com/maps/dir/?'+new URLSearchParams({api:'1',destination:addr,travelmode:'driving'});
