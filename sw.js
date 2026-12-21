@@ -1,4 +1,4 @@
-const CACHE='jingle-safari-alpha-0.1.1';
+const CACHE='jingle-safari-alpha-0.1.2';
 const FILES=['./','./index.html','./style.css','./core.js','./app.js','./provider.js','./map.js','./brand.js','./icon.png','./manifest.webmanifest'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('jingle-safari-alpha-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

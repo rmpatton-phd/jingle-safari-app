@@ -4,11 +4,56 @@ async function request(path,params,fetcher=fetch){
   try{const response=await fetcher(base+path+'?'+new URLSearchParams(params),{signal:controller.signal,cache:'no-store'});if(!response.ok)throw Error('Mapbox request failed ('+response.status+'). Check token, allowed URLs, quotas and connectivity.');return await response.json();}
   finally{clearTimeout(timeout);}
 }
-export async function geocode(address,token,{strict=true,fetcher=fetch}={}){
-  const j=await request('/search/geocode/v6/forward',{q:address,access_token:token,autocomplete:'false',permanent:'false',country:'US',limit:'1',...(strict?{types:'address'}:{})},fetcher);
-  const f=j.features?.[0];const coords=f?.geometry?.coordinates;const score=f?.properties?.match_code?.confidence;
-  if(!coords||coords.length<2||!coords.every(Number.isFinite)||Math.abs(coords[0])>180||Math.abs(coords[1])>90||['low','medium'].includes(score)||strict&&f.properties?.feature_type!=='address')throw Error('No sufficiently precise address match. Check the address.');
-  return {coords:coords.slice(0,2),label:f.properties?.full_address||f.properties?.name||address};
+// Normalize common street suffixes and directional spellings, without conflating different street names.
+const aliases={street:'st',drive:'dr',lane:'ln',road:'rd',avenue:'ave',court:'ct',circle:'cir',boulevard:'blvd',place:'pl',terrace:'ter',way:'way',parkway:'pkwy',north:'n',south:'s',east:'e',west:'w',trail:'trl'};
+export const normalizeAddressPart=v=>String(v??'').toLowerCase().replace(/[.]/g,'').trim().split(/\s+/).map(w=>aliases[w]||w).join(' ');
+const numberStreet=v=>{const m=String(v??'').trim().match(/^(\d+[a-z]?)\s+(.+)$/i);return m?{number:m[1].toLowerCase(),street:normalizeAddressPart(m[2])}:null;};
+const validCoords=c=>Array.isArray(c)&&c.length>=2&&c.slice(0,2).every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90;
+export class AddressMatchError extends Error{
+ constructor(candidates=[]){super(candidates.length?'No sufficiently precise address match. Review possible matches.':'No sufficiently precise address match. Check the address or enter verified coordinates.');this.name='AddressMatchError';this.candidates=candidates;}
+}
+export function assessAddress(feature,record){
+ const p=feature?.properties||{},c=feature?.geometry?.coordinates,m=p.match_code||{};
+ if(!validCoords(c)||p.feature_type!=='address')return null;
+ const input=numberStreet(record.address),actual=numberStreet(p.name||p.full_address?.split(',')[0]);
+ const sameNumber=input&&actual&&input.number===actual.number;
+ const sameStreet=sameNumber&&input.street===actual.street;
+ const explicitMatch=m.address_number==='matched'&&m.street==='matched';
+ const region=p.context?.region?.region_code||p.context?.region?.name||'';
+ const wrongRegion=m.region==='unmatched'||(region&&record.state&&normalizeAddressPart(region)!==normalizeAddressPart(record.state)&&String(p.context?.region?.region_code_full||'').toUpperCase()!=='US-'+String(record.state).toUpperCase());
+ // Never suggest coordinates from a different region or a different known house number.
+ if(wrongRegion||(input&&actual&&!sameNumber)||m.address_number==='unmatched')return null;
+ const label=p.full_address||[p.name,p.place_formatted].filter(Boolean).join(', ')||record.address;
+ const result={coords:c.slice(0,2),label,confidence:m.confidence||'unknown',accuracy:p.coordinates?.accuracy||'unknown'};
+ const localityConflict=m.place==='unmatched'||m.postcode==='unmatched'||m.locality==='unmatched';
+ const exactOrHigh=['exact','high'].includes(m.confidence);
+ const match=(sameStreet||explicitMatch)&&m.street!=='unmatched';
+ // Medium confidence can be safe when actual number and street agree and no supplied locality conflicts.
+ const accuracyOk=!['street','intersection','approximate'].includes(result.accuracy);
+ if(accuracyOk&&!localityConflict&&match&&(exactOrHigh||m.confidence==='medium'))return {...result,accepted:true,quality:m.confidence==='medium'||m.address_number==='plausible'||result.accuracy==='interpolated'?'Estimated address match':'Address matched'};
+ // Candidate must have the same house number (or provider matched number); explicit owner confirmation only.
+ if(sameNumber||m.address_number==='matched')return {...result,accepted:false,quality:'Needs confirmation'};
+ return null;
+}
+export async function geocode(address,token,{strict=true,record,fetcher=fetch}={}){
+ const common={access_token:token,autocomplete:'false',permanent:'false',country:'US',limit:strict?'5':'1',...(strict?{types:'address'}:{})};
+ const query=String(address).trim().replace(/\s+/g,' ');
+ if(!strict||!record){
+   const j=await request('/search/geocode/v6/forward',{...common,q:query},fetcher);
+   const f=j.features?.[0],p=f?.properties||{},c=f?.geometry?.coordinates;
+   if(!validCoords(c)||['low','medium'].includes(p.match_code?.confidence)||strict&&p.feature_type!=='address')throw new AddressMatchError();
+   return {coords:c.slice(0,2),label:p.full_address||p.name||address,quality:'Address matched'};
+ }
+ const candidates=[];
+ const inspect=j=>{for(const f of j.features||[]){const result=assessAddress(f,record);if(result&&!candidates.some(x=>x.label===result.label&&x.coords.join()===result.coords.join()))candidates.push(result);}return candidates.find(x=>x.accepted);};
+ let match=inspect(await request('/search/geocode/v6/forward',{...common,q:query},fetcher));
+ if(match)return match;
+ // One bounded structured retry. Retain locality and ZIP; never broaden silently to a different city.
+ const fields={address_line1:String(record.address).trim().replace(/\s+/g,' '),place:String(record.city||'').trim(),region:String(record.state||'').trim(),postcode:String(record.zip||'').trim()};
+ for(const k of Object.keys(fields))if(!fields[k])delete fields[k];
+ match=inspect(await request('/search/geocode/v6/forward',{...common,...fields},fetcher));
+ if(match)return match;
+ throw new AddressMatchError(candidates.slice(0,5));
 }
 export async function roadMatrix(points,token,fetcher=fetch){
   if(points.length<2||points.length>25)throw Error('Matrix accepts 2–25 coordinates.');

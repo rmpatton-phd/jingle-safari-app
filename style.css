@@ -4,3 +4,4 @@
 .safari-map-pin{width:30px;height:30px;border:2px solid white;border-radius:50%;background:#a62531;color:white;box-shadow:0 2px 7px #0005;font-weight:700;font-size:14px;padding:0;display:grid;place-items:center;cursor:pointer}
 .safari-map-pin.terminal{background:#075037}.mapboxgl-ctrl-logo{display:block!important}.mapboxgl-ctrl-attrib{font-size:10px!important}
 
+.location-status{display:block;color:#567467;margin-top:4px}.display .link{padding:5px 0;text-align:left}
