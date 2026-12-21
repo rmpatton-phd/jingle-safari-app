@@ -1,7 +1,7 @@
-import {columns,coordinatesOf,parseCSV,serializeCSV,addressOf,labelOf,keyOf,hash,availability,optimize,routeTotal,navURL,mapLookupURL,parseCoordinatePair,coordinateText,orderedRoutePoints,navigationSegments} from './core.js';
-import {roadMatrix,loadMapConfig,roadDirections} from './provider.js';
-import {mountInteractiveMap,unmountInteractiveMap} from './map.js';
-import {vehicle} from './brand.js';
+import {columns,coordinatesOf,parseCSV,serializeCSV,addressOf,labelOf,keyOf,hash,availability,optimize,routeTotal,navURL,mapLookupURL,parseCoordinatePair,coordinateText,orderedRoutePoints,navigationSegments} from './core.js?v=0.1.4';
+import {roadMatrix,loadMapConfig,roadDirections} from './provider.js?v=0.1.4';
+import {mountInteractiveMap,unmountInteractiveMap} from './map.js?v=0.1.4';
+import {vehicle} from './brand.js?v=0.1.4';
 const $=id=>document.getElementById(id),main=$('main'),dialog=$('dialog'),body=$('dialogbody');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
