@@ -12,9 +12,9 @@ function loadSDK(){
  return loading;
 }
 export function unmountInteractiveMap(){generation++;if(map)map.remove();map=null;mapNode=null;mapKey=null;}
-export async function mountInteractiveMap(container,points,token,oldNode,onDisplay){
+export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null){
  if(!points?.length)return;
- const key=JSON.stringify(points);
+ const key=JSON.stringify([points,geometry]);
  if(map&&mapKey===key&&oldNode===mapNode){container.replaceWith(mapNode);map.resize();return;}
  unmountInteractiveMap();const rev=generation;
  const sdk=await loadSDK();if(rev!==generation||!container.isConnected)return;
@@ -24,6 +24,14 @@ export async function mountInteractiveMap(container,points,token,oldNode,onDispl
  m.addControl(new sdk.NavigationControl({showCompass:false}),'top-right');
  const bounds=new sdk.LngLatBounds();
  for(const p of points){bounds.extend(p.coords);const marker=document.createElement('button');marker.type='button';marker.className='safari-map-pin'+(!p.key?' terminal':'');marker.textContent=p.number||'✦';marker.setAttribute('aria-label',p.label);marker.title=p.label;if(p.key)marker.addEventListener('click',e=>{e.stopPropagation();onDisplay(p.key)});else marker.disabled=true;new sdk.Marker({element:marker}).setLngLat(p.coords).addTo(m);}
+ if(geometry){
+  for(const c of geometry.coordinates)bounds.extend(c);
+  m.on('load',()=>{if(m!==map)return;try{
+   m.addSource('safari-road',{type:'geojson',data:{type:'Feature',properties:{},geometry}});
+   m.addLayer({id:'safari-road-casing',type:'line',source:'safari-road',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#ffffff','line-width':9}});
+   m.addLayer({id:'safari-road-route',type:'line',source:'safari-road',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#276fc0','line-width':5}});
+  }catch{const err=document.getElementById('maperror');if(err){err.textContent='Route line unavailable. Use the ordered stops below.';err.hidden=false;}}});
+ }
  if(points.length>1)m.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});
  m.on('error',()=>{if(m===map){const err=document.getElementById('maperror');if(err)err.hidden=false;}});
 }

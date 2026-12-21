@@ -1,4 +1,4 @@
-export const columns = ['display_id','name','address','city','state','zip','display_type','admission','music_fm_mhz','hours_local','start_date','end_date','test_window_status','source_type','source_url','source_date','secondary_source_url','notes','checked_on','season','latitude','longitude'];
+export const columns = ['display_id','name','address','city','state','zip','display_type','admission','music_fm_mhz','hours_local','start_date','end_date','test_window_status','source_type','source_url','source_date','secondary_source_url','notes','checked_on','season','latitude','longitude','coordinate_source'];
 export const addressOf = r => [r.address,r.city,r.state,r.zip].filter(Boolean).join(', ');
 export const labelOf = r => r.name || r.address;
 export function coordinatesOf(r){if(r.latitude==null||r.longitude==null||String(r.latitude).trim()===''||String(r.longitude).trim()==='')return null;const lat=Number(r.latitude),lon=Number(r.longitude);return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180?[lon,lat]:null;}
@@ -79,3 +79,25 @@ export const navURL=(provider,addr)=>provider==='apple'?'https://maps.apple.com/
 
 
 export const mapLookupURL=(provider,target)=>provider==='apple'?'https://maps.apple.com/?'+new URLSearchParams({q:target}):'https://www.google.com/maps/search/?'+new URLSearchParams({api:'1',query:target});
+
+
+export function parseCoordinatePair(value){
+ const parts=String(value??'').split(',');return parts.length===2?coordinatesOf({latitude:parts[0],longitude:parts[1]}):null;
+}
+export const coordinateText=coords=>coords.slice().reverse().join(',');
+export function orderedRoutePoints(plan){return [0,...plan.order,plan.end].map(i=>plan.points[i]);}
+// Provider limits are expressed as destinations per leg, including its final stop.
+// Conservatively cap mobile Google links at three intermediate waypoints.
+export function navigationSegments(provider,origin,destinations){
+ if(!['apple','google'].includes(provider)||!destinations.length||destinations.some(v=>!v))return [];
+ const limit=provider==='apple'?14:4,segments=[];
+ for(let i=0;i<destinations.length;i+=limit){
+  const chunk=destinations.slice(i,i+limit),source=i?destinations[i-1]:origin;
+  const q=new URLSearchParams(provider==='apple'?{mode:'driving',destination:chunk.at(-1)}:{api:'1',travelmode:'driving',destination:chunk.at(-1)});
+  if(source)q.set(provider==='apple'?'source':'origin',source);
+  if(provider==='apple')for(const v of chunk.slice(0,-1))q.append('waypoint',v);
+  else if(chunk.length>1)q.set('waypoints',chunk.slice(0,-1).join('|'));
+  segments.push({url:(provider==='apple'?'https://maps.apple.com/directions?':'https://www.google.com/maps/dir/?')+q,first:i,last:i+chunk.length-1,stops:chunk.length});
+ }
+ return segments;
+}
