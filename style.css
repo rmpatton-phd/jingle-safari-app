@@ -5,3 +5,24 @@
 .safari-map-pin.terminal{background:#075037}.mapboxgl-ctrl-logo{display:block!important}.mapboxgl-ctrl-attrib{font-size:10px!important}
 
 .location-status{display:block;color:#567467;margin-top:4px}.display .link{padding:5px 0;text-align:left}
+
+
+/* v0.1.5 Classic Lights: integrated vehicle, illuminated evergreen, four-tab navigation. */
+header{padding:14px 12px 0;background:linear-gradient(110deg,#075137,#003d28)}
+.brand{gap:8px;justify-content:center}
+.brand img{width:26%;max-width:142px;border-radius:0;mask-image:linear-gradient(to right,transparent,#000 10%,#000 90%,transparent);-webkit-mask-image:linear-gradient(to right,transparent,#000 10%,#000 90%,transparent)}
+.brand h1{font-size:clamp(27px,7.1vw,49px)}
+.brand p{font-size:clamp(11px,2.65vw,17px)}
+.lights{position:relative;isolation:isolate;height:33px;border:0;border-radius:0;margin:10px -12px 0;padding:5px 12px 0;align-items:center;overflow:hidden}
+.lights::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 55%,#134e30 0%,transparent 75%),repeating-linear-gradient(151deg,transparent 0 8px,#377c40 9px 10px,transparent 11px 14px),repeating-linear-gradient(29deg,transparent 0 7px,#1b6237 8px 10px,transparent 11px 15px),repeating-linear-gradient(171deg,#063f29 0 5px,#28653b 6px 7px,#063f29 8px 11px);clip-path:polygon(0 19%,3% 6%,6% 25%,10% 5%,14% 19%,20% 4%,26% 15%,32% 0,38% 14%,44% 1%,50% 13%,56% 1%,62% 14%,68% 0,74% 15%,80% 4%,86% 19%,90% 5%,94% 25%,97% 6%,100% 19%,100% 94%,96% 74%,92% 98%,86% 85%,80% 100%,74% 83%,66% 100%,60% 85%,54% 100%,48% 87%,42% 100%,36% 85%,30% 100%,24% 82%,18% 100%,12% 80%,6% 95%,0 78%)}
+.lights b{position:relative;width:9px;height:15px;border-radius:50% 50% 55% 55%;background:radial-gradient(ellipse at 35% 24%,#fff9 0 12%,transparent 30%),var(--bulb);box-shadow:0 0 8px 2px var(--bulb);transform:rotate(-13deg);animation:twinkle 5s ease-in-out infinite alternate}
+.lights b:nth-child(even){transform:rotate(17deg) translateY(3px)}.lights b::before{content:"";position:absolute;top:-3px;left:2px;width:5px;height:4px;background:#193b28;border-radius:1px}
+nav{gap:3px;padding-inline:6px}nav button{font-size:12px;padding:7px 2px;min-width:0}nav svg{display:block;width:25px;height:25px;margin:0 auto 5px}
+nav [data-tab=explore] svg{color:#21764b}nav [data-tab=plan] svg{color:#a57519}nav [data-tab=favorites] svg{color:#ba2338}nav [data-act=settings] svg{color:#34678a}
+.map-tools{margin:8px 0}.map-legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0 0 4px;font-size:11px;color:#53685c}.map-legend span{display:flex;align-items:center;gap:5px}
+.bulb-marker,.legend-bulb{--pin:#b52d35;background:var(--pin);border:2px solid #fff;border-radius:55% 55% 55% 55% / 66% 66% 40% 40%;color:white;box-shadow:0 0 0 1px #253c2f,0 2px 5px #0005;position:relative}
+.bulb-marker{width:29px;height:37px;font-size:17px;line-height:1;padding:0}.bulb-marker::after,.legend-bulb::after{content:"";position:absolute;width:50%;height:5px;bottom:-3px;left:25%;background:#284337;border-radius:2px}
+.legend-bulb{display:inline-block;width:12px;height:15px;border-width:1px}.favorite{--pin:#d7a02d;color:#34270c}.visited{--pin:#287347}.selected{--pin:#2868aa}.closed{--pin:#6a7270}
+.gps-marker{width:48px;height:40px;background:#fffdf4;border:2px solid #21764b;border-radius:12px;overflow:hidden;cursor:default}.gps-marker img{width:100%;height:100%;object-fit:contain}
+#mapempty{padding:10px}.row label{flex-shrink:0}.close{min-width:44px;min-height:44px}
+@media(max-width:360px){nav button{font-size:11px}.brand h1{font-size:25px}.brand img{width:24%}.brand p{font-size:10px}}

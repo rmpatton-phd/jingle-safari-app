@@ -101,3 +101,20 @@ export function navigationSegments(provider,origin,destinations){
  }
  return segments;
 }
+
+
+// Discovery uses the owner's supplied coordinates only. Distances are straight-line.
+export function distanceMiles(a,b){
+ const rad=Math.PI/180, dLat=(b[1]-a[1])*rad,dLon=(b[0]-a[0])*rad;
+ const h=Math.sin(dLat/2)**2+Math.cos(a[1]*rad)*Math.cos(b[1]*rad)*Math.sin(dLon/2)**2;
+ return 3958.7613*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
+}
+export function filterDisplays(rows,{favorites=new Set(),visited=new Set(),fav=false,query='',filter='all',origin=null,radius='all'}={}){
+ const q=query.trim().toLowerCase();
+ const distance=r=>coordinatesOf(r)&&origin?distanceMiles(origin,coordinatesOf(r)):Infinity;
+ const result=rows.filter(r=>(!fav||favorites.has(keyOf(r)))&&(!q||[labelOf(r),addressOf(r)].join(' ').toLowerCase().includes(q))&&(filter==='all'||filter==='unvisited'&&!visited.has(keyOf(r))||filter==='free'&&r.admission==='free')&&(!origin||fav||radius==='all'||distance(r)<=Number(radius)));
+ return origin?result.sort((a,b)=>distance(a)-distance(b)):result;
+}
+export function markerStatus({closed,selected,favorite,visited}){
+ return closed?'closed':selected?'selected':favorite?'favorite':visited?'visited':'available';
+}

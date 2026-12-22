@@ -1,5 +1,5 @@
 // Mapbox GL JS is loaded only after explicit user action and consent.
-let loading, map, mapNode, mapKey, generation=0;
+let loading, map, mapNode, mapKey, mode, markers=[], generation=0;
 const cdn='https://api.mapbox.com/mapbox-gl-js/v3.25.0/';
 function loadSDK(){
  if(window.mapboxgl)return Promise.resolve(window.mapboxgl);
@@ -11,19 +11,36 @@ function loadSDK(){
  });
  return loading;
 }
-export function unmountInteractiveMap(){generation++;if(map)map.remove();map=null;mapNode=null;mapKey=null;}
-export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null){
- if(!points?.length)return;
+export function unmountInteractiveMap(){generation++;for(const marker of markers)marker.remove();markers=[];if(map)map.remove();map=null;mapNode=null;mapKey=null;mode=null;}
+function updateMarkers(sdk,m,points,onDisplay,vehicle){
+ for(const marker of markers)marker.remove();markers=[];
+ for(const p of points){
+  const el=document.createElement(p.key?'button':'div');if(p.key)el.type='button';
+  el.className='safari-map-pin'+(p.status==='gps'?' gps-marker':p.number?(!p.key?' terminal':''): ' bulb-marker '+p.status);
+  el.setAttribute('aria-label',p.label);el.title=p.label;
+  if(p.status==='gps'){const img=document.createElement('img');img.src=vehicle;img.alt='';el.append(img);}
+  else if(p.number)el.textContent=p.number;
+  else el.textContent=({favorite:'♥',visited:'✓',selected:'★',closed:'×',available:'•'})[p.status]||'•';
+  if(p.key)el.addEventListener('click',e=>{e.stopPropagation();onDisplay(p.key)});
+  markers.push(new sdk.Marker({element:el}).setLngLat(p.coords).addTo(m));
+ }
+}
+export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null,{mode:nextMode='review',recenter=false,vehicle=''}={}){
  const key=JSON.stringify([points,geometry]);
- if(map&&mapKey===key&&oldNode===mapNode){container.replaceWith(mapNode);map.resize();return;}
- unmountInteractiveMap();const rev=generation;
+ if(map&&oldNode===mapNode&&mode===nextMode&&(nextMode==='explore'||mapKey===key)){
+  container.replaceWith(mapNode);map.resize();
+  if(mapKey!==key){const hadGPS=markers.some(x=>x.getElement?.().classList.contains('gps-marker'));updateMarkers(window.mapboxgl,map,points,onDisplay,vehicle);mapKey=key;if(!hadGPS&&points.some(p=>p.status==='gps')&&!recenter){const bounds=new window.mapboxgl.LngLatBounds();points.forEach(p=>bounds.extend(p.coords));map.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});}}
+  if(recenter){const gps=points.find(p=>p.status==='gps');if(gps)map.easeTo({center:gps.coords,zoom:Math.max(12,map.getZoom()),duration:0});}
+  return;
+ }
+ unmountInteractiveMap();if(!points?.length)return;const rev=generation;
  const sdk=await loadSDK();if(rev!==generation||!container.isConnected)return;
  if(!sdk?.supported())throw Error('Interactive maps not supported');
  const m=new sdk.Map({container,accessToken:token,style:'mapbox://styles/mapbox/streets-v12',center:points[0].coords,zoom:12,attributionControl:true,cooperativeGestures:true});
- map=m;mapNode=container;mapKey=key;
+ map=m;mapNode=container;mapKey=key;mode=nextMode;
  m.addControl(new sdk.NavigationControl({showCompass:false}),'top-right');
- const bounds=new sdk.LngLatBounds();
- for(const p of points){bounds.extend(p.coords);const marker=document.createElement('button');marker.type='button';marker.className='safari-map-pin'+(!p.key?' terminal':'');marker.textContent=p.number||'✦';marker.setAttribute('aria-label',p.label);marker.title=p.label;if(p.key)marker.addEventListener('click',e=>{e.stopPropagation();onDisplay(p.key)});else marker.disabled=true;new sdk.Marker({element:marker}).setLngLat(p.coords).addTo(m);}
+ const bounds=new sdk.LngLatBounds();for(const p of points)bounds.extend(p.coords);
+ updateMarkers(sdk,m,points,onDisplay,vehicle);
  if(geometry){
   for(const c of geometry.coordinates)bounds.extend(c);
   m.on('load',()=>{if(m!==map)return;try{
@@ -35,4 +52,3 @@ export async function mountInteractiveMap(container,points,token,oldNode,onDispl
  if(points.length>1)m.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});
  m.on('error',()=>{if(m===map){const err=document.getElementById('maperror');if(err)err.hidden=false;}});
 }
-
