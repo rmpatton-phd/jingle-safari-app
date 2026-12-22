@@ -1,5 +1,5 @@
 import {parseCSV,columns,coordinatesOf,distanceMiles,addressOf} from './core.js?v=0.1.11';
-export const CATALOG_CACHE='jingle-safari-regional-catalog-v1';
+export const CATALOG_CACHE='jingle-safari-regional-catalog-v2';
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90;
 export function validateRegions(value){
  if(value?.schemaVersion!==1||!Array.isArray(value.regions))throw Error('Unsupported display catalog.');

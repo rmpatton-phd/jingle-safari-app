@@ -1,4 +1,4 @@
-import {getRegions,nearbyRegions,getRegionalDisplays} from './catalog.js?v=0.1.11';
+import {getRegions,nearbyRegions,getRegionalDisplays} from './catalog.js?v=0.1.13';
 import {columns,coordinatesOf,parseCSV,serializeCSV,addressOf,labelOf,keyOf,hash,availability,optimize,routeTotal,navURL,mapLookupURL,parseCoordinatePair,coordinateText,orderedRoutePoints,navigationSegments,filterDisplays,markerStatus,distanceMiles,formatAccuracy,headerChaseColors} from './core.js?v=0.1.11';
 import {roadMatrix,loadMapConfig,roadDirections} from './provider.js?v=0.1.9';
 import {mountInteractiveMap,unmountInteractiveMap} from './map.js?v=0.1.9';
@@ -93,10 +93,21 @@ async function refreshLocation(recenter=true){
  catch{state.gpsStatus='unavailable';}
  render();
 }
-const locationText=r=>coordinatesOf(r)?'Location available':'Coordinates required · distance unknown';
+const locationText=r=>{
+ if(!coordinatesOf(r))return 'Coordinates required · distance unknown';
+ const source=r.coordinate_source||'';
+ if(source.startsWith('Desktop-assessed target'))return 'Location checked · field confirmation pending';
+ if(source.startsWith('Desktop-assessed acceptable'))return 'Location checked · field confirmation pending';
+ if(source.startsWith('Field-test road reference'))return 'Road reference · not parking';
+ if(source.startsWith('Field-test historic site reference')||source.startsWith('Field-test venue reference'))return 'Approximate venue pin · verify arrival';
+ if(source.startsWith('Field-test owner-shared pin'))return 'Owner-shared pin · field check';
+ if(source.startsWith('Field-test'))return 'Location candidate · field check';
+ if(source.includes('owner-reviewed'))return 'Owner-reviewed location';
+ return 'Location available';
+};
 function locationReview(r){
  const k=keyOf(r),coords=coordinatesOf(r);
- modal('<h2 class="dialogtitle">Display coordinates</h2><p><b>'+esc(labelOf(r))+'</b><br>'+esc(addressOf(r))+'</p>'+info(coords?coordinateText(coords):'Enter the latitude and longitude manually.',coords?'status':'warning')+'<p>Original addresses are preserved. No automatic geocoding.</p><div class="stack">'+btn('Edit coordinates','edit','primary full','data-key="'+k+'"')+'<a class="btn outline full" href="'+esc(mapLookupURL('apple',addressOf(r)))+'" target="_blank" rel="noopener">Find address in Apple Maps</a><a class="btn outline full" href="'+esc(mapLookupURL('google',addressOf(r)))+'" target="_blank" rel="noopener">Find address in Google Maps</a></div>');
+ modal('<h2 class="dialogtitle">Display coordinates</h2><p><b>'+esc(labelOf(r))+'</b><br>'+esc(addressOf(r))+'</p>'+info(coords?coordinateText(coords):'Enter the latitude and longitude manually.',coords?'status':'warning')+'<p>'+esc(locationText(r))+(r.coordinate_source?' · '+esc(r.coordinate_source):'')+'</p><p>Original addresses are preserved. No automatic geocoding.</p><div class="stack">'+btn('Edit coordinates','edit','primary full','data-key="'+k+'"')+'<a class="btn outline full" href="'+esc(mapLookupURL('apple',addressOf(r)))+'" target="_blank" rel="noopener">Find address in Apple Maps</a><a class="btn outline full" href="'+esc(mapLookupURL('google',addressOf(r)))+'" target="_blank" rel="noopener">Find address in Google Maps</a></div>');
 }
 const navTarget=(p,idx)=>p.points?.[idx]?p.points[idx].slice().reverse().join(','):coordinatesOf(p.rows[idx])?coordinateText(coordinatesOf(p.rows[idx])):addressOf(p.rows[idx]);
 function requestMapPermission(action,key=''){if(!state.token){notify('Automatic maps and routing are temporarily unavailable. You can use manual navigation.');return;}modal('<h2 class="dialogtitle">Enable maps &amp; routing?</h2><p>Mapbox receives supplied coordinates and route locations to calculate your Safari. GPS permission is separate. Map tiles may reveal the area you view. <a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Privacy</a></p>'+btn('Enable maps',action,'primary full',key?'data-key="'+key+'"':'')+'<p class="muted">Your choice is remembered on this device when storage is available. Change it any time in Settings.</p>');}
@@ -186,7 +197,7 @@ function render(){
  const container=$('interactive-map');if(container&&linked()){const p=state.plan;const points=state.tab==='review'&&p?.points?[{coords:p.points[0],label:p.startLabel,number:p.end===0?'S/E':'S'},...p.order.map((i,n)=>({coords:p.points[i],label:labelOf(p.rows[i]),number:String(n+1),key:keyOf(p.rows[i])})),...(p.end?[{coords:p.points[p.end],label:p.endLabel,number:'E'}]:[])]:explorationPoints(); state.recenter=Boolean(state.recenter&&state.tab==='explore'); mountInteractiveMap(container,points,state.token,oldMap,k=>{const r=byKey(k);if(r)details(r)},state.tab==='review'?p?.road?.geometry:null,{mode:state.tab,recenter:state.recenter,vehicle}).catch(()=>{const error=$('maperror');if(error)error.hidden=false;});state.recenter=false;}else unmountInteractiveMap();
 }
 function settings(){
- modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.1.12 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending display coordinates and start/end coordinates to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+'<div class="panel"><h3>Owner testing</h3>'+btn('Import private CSV','import','outline full')+btn('Reload nearby displays','reload-catalog','outline full')+'</div>'+(state.file?btn('Manage displays','manage','outline full'):'')+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Public regional catalogs load automatically. Private CSV imports override the catalog for this session only; export edits before reloading. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
+ modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.1.13 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending display coordinates and start/end coordinates to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+'<div class="panel"><h3>Owner testing</h3>'+btn('Import private CSV','import','outline full')+btn('Reload nearby displays','reload-catalog','outline full')+'</div>'+(state.file?btn('Manage displays','manage','outline full'):'')+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Public regional catalogs load automatically. Private CSV imports override the catalog for this session only; export edits before reloading. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
 }
 async function loadNearby({locate=false,regionId='',force=false}={}){
  if(state.catalogMode!=='auto'||state.busy||state.tab!=='explore')return;
@@ -341,7 +352,6 @@ state.token=await loadMapConfig();
 render();
 void loadNearby({locate:true,force:true});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-
 
 
 
