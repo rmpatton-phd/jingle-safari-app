@@ -125,3 +125,11 @@ export function formatAccuracy(meters){
  if(!Number.isFinite(feet)||feet<0)return 'unknown';
  return feet>=5280? (feet/5280).toFixed(1)+' mi':Math.round(feet)+' ft';
 }
+
+// Match Jingle Jeep v1.5: rotate the full 17-bulb color sequence right once per second.
+export const headerPalette=Object.freeze(['#ff5858','#ffdc62','#5bf69a','#65c8ff']);
+export function headerChaseColors(elapsedMs,reduced=false){
+  const base=Array.from({length:17},(_,i)=>headerPalette[i%headerPalette.length]);
+  const shift=reduced?0:Math.floor(Math.max(0,elapsedMs)/1000)%base.length;
+  return base.map((_,i)=>base[(i-shift+base.length)%base.length]);
+}

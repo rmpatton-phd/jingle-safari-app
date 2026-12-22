@@ -48,9 +48,5 @@ nav [data-tab=explore] svg{color:#21764b}nav [data-tab=plan] svg{color:#a57519}n
 .gps-marker img{width:100%;height:100%;object-fit:contain;background:transparent}
 .bulb-marker:focus-visible{outline:3px solid #ab7207;outline-offset:2px;border-radius:5px}
 
-/* One gentle traveling highlight along the garland; all bulbs keep a soft glow. */
-.lights b{animation:slow-chase 8.5s linear infinite;animation-delay:var(--delay)}
-@keyframes slow-chase{0%,100%{opacity:.58;filter:brightness(.85)}5%{opacity:1;filter:brightness(1.35)}12%{opacity:1;filter:brightness(1.25)}23%{opacity:.58;filter:brightness(.85)}}
-body.reduce-motion .lights b{animation:none;opacity:1;filter:none}
-@media(prefers-reduced-motion:reduce){.lights b{animation:none!important;opacity:1;filter:none}}
-.guide-buttons{display:flex;gap:10px;flex-wrap:wrap}.guide-buttons button{flex:1 1 auto}.guide #guide-status{display:block;margin-top:8px;color:var(--muted)}.guide #guide-status[hidden]{display:none}
+/* Jingle Jeep slow chase: JS rotates the colors without brightness animation. */
+.lights b{animation:none;opacity:1;filter:none}
