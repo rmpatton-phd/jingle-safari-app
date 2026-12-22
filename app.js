@@ -1,4 +1,5 @@
-import {columns,coordinatesOf,parseCSV,serializeCSV,addressOf,labelOf,keyOf,hash,availability,optimize,routeTotal,navURL,mapLookupURL,parseCoordinatePair,coordinateText,orderedRoutePoints,navigationSegments,filterDisplays,markerStatus,distanceMiles,formatAccuracy,headerChaseColors} from './core.js?v=0.1.10';
+import {getRegions,nearbyRegions,getRegionalDisplays} from './catalog.js?v=0.1.11';
+import {columns,coordinatesOf,parseCSV,serializeCSV,addressOf,labelOf,keyOf,hash,availability,optimize,routeTotal,navURL,mapLookupURL,parseCoordinatePair,coordinateText,orderedRoutePoints,navigationSegments,filterDisplays,markerStatus,distanceMiles,formatAccuracy,headerChaseColors} from './core.js?v=0.1.11';
 import {roadMatrix,loadMapConfig,roadDirections} from './provider.js?v=0.1.9';
 import {mountInteractiveMap,unmountInteractiveMap} from './map.js?v=0.1.9';
 import {vehicle} from './brand.js?v=0.1.9';
@@ -10,7 +11,7 @@ const mins=s=>Number.isFinite(s)?Math.ceil(s/60)+' min':'Unavailable';
 const clock=m=>m>=60?Math.floor(m/60)+' hr'+(m%60?' '+m%60+' min':''):m+' min';
 function read(k,d){try{return JSON.parse(localStorage.getItem('jingle-v01-'+k))??d}catch{try{return JSON.parse(sessionStorage.getItem('jingle-v01-'+k))??d}catch{return d}}}
 function write(k,v){try{localStorage.setItem('jingle-v01-'+k,JSON.stringify(v))}catch{state.storageError=true;try{sessionStorage.setItem('jingle-v01-'+k,JSON.stringify(v))}catch{}}}
-const state={scope:null,scopeKind:'all',radius:'all',gpsStatus:'idle',gpsRequest:null,recenter:false,tab:'explore',data:[],headers:columns.slice(),file:'',favorites:new Set(read('favorites',[])),visited:new Set(read('visited-'+today().slice(0,4),[])),must:new Set(),chosen:new Set(),query:'',filter:'all',budget:90,dwell:3,date:today(),unknown:false,excludeVisited:true,freeOnly:false,startMode:'gps',start:'',endMode:'return',end:'',gps:null,token:'',consent:read('mapsConsent',false),guide:read('guide',true),reduce:read('reduce',false),nav:read('nav','apple'),plan:null,index:0,done:0,skipped:0,notice:'',busy:false,revision:0,mapPoints:[],storageError:false};
+const state={scope:null,scopeKind:'all',radius:'25',catalogMode:'auto',catalogStatus:'idle',regions:[],catalogNotice:'',catalogKey:'',catalogRev:0,regionChoice:'',gpsStatus:'idle',gpsRequest:null,recenter:false,tab:'explore',data:[],headers:columns.slice(),file:'',favorites:new Set(read('favorites',[])),visited:new Set(read('visited-'+today().slice(0,4),[])),must:new Set(),chosen:new Set(),query:'',filter:'all',budget:90,dwell:3,date:today(),unknown:false,excludeVisited:true,freeOnly:false,startMode:'gps',start:'',endMode:'return',end:'',gps:null,token:'',consent:read('mapsConsent',false),guide:read('guide',true),reduce:read('reduce',false),nav:read('nav','apple'),plan:null,index:0,done:0,skipped:0,notice:'',busy:false,revision:0,mapPoints:[],storageError:false};
 const guidePlayer=createGuidePlayer({onChange:updateGuideControls});
 function guideMessage(){
  if(!state.guide)return 'Guide muted';
@@ -65,7 +66,7 @@ const linked=()=>Boolean(state.token)&&state.consent;
 const freshGPS=()=>state.gps&&Date.now()-state.gps.timestamp<60000;
 const currentGPS=()=>freshGPS()?state.gps.coords:null;
 function visibleRows(fav=false){
- return filterDisplays(state.data,{favorites:state.favorites,visited:state.visited,fav,query:state.query,filter:state.filter,origin:currentGPS(),radius:state.radius});
+ return filterDisplays(state.data,{favorites:state.favorites,visited:state.visited,fav,query:state.query,filter:state.filter,origin:state.regionChoice?null:currentGPS(),radius:state.radius,includeUnknownDistance:state.catalogMode==='auto'});
 }
 function candidates(){return state.scope===null?state.data:state.data.filter(r=>state.scope.has(keyOf(r)))}
 function openPlanner(from){
@@ -84,15 +85,15 @@ function explorationPoints(){
  return pts;
 }
 const markerLabel=s=>({closed:'Outside listed dates',selected:'Selected must-see',favorite:'Favorite',visited:'Visited',available:'Display location'})[s];
-function maybeLocate(){if(state.data.length&&state.consent&&state.gpsStatus==='idle')void refreshLocation(false);}
+function maybeLocate(){if(state.data.length&&state.gpsStatus==='idle')void refreshLocation(false);}
 async function refreshLocation(recenter=true){
  if(state.gpsRequest)return;
  state.gpsStatus='locating';render();
- try{await gps(true);state.recenter=recenter;state.gpsStatus=state.data.length&&state.consent?'ready':'idle';}
+ try{await gps(true);state.recenter=recenter;state.gpsStatus='ready';}
  catch{state.gpsStatus='unavailable';}
  render();
 }
-const locationText=r=>coordinatesOf(r)?'CSV coordinates supplied':'Coordinates required';
+const locationText=r=>coordinatesOf(r)?'Location available':'Coordinates required · distance unknown';
 function locationReview(r){
  const k=keyOf(r),coords=coordinatesOf(r);
  modal('<h2 class="dialogtitle">Display coordinates</h2><p><b>'+esc(labelOf(r))+'</b><br>'+esc(addressOf(r))+'</p>'+info(coords?coordinateText(coords):'Enter the latitude and longitude manually.',coords?'status':'warning')+'<p>Original addresses are preserved. No automatic geocoding.</p><div class="stack">'+btn('Edit coordinates','edit','primary full','data-key="'+k+'"')+'<a class="btn outline full" href="'+esc(mapLookupURL('apple',addressOf(r)))+'" target="_blank" rel="noopener">Find address in Apple Maps</a><a class="btn outline full" href="'+esc(mapLookupURL('google',addressOf(r)))+'" target="_blank" rel="noopener">Find address in Google Maps</a></div>');
@@ -100,7 +101,7 @@ function locationReview(r){
 const navTarget=(p,idx)=>p.points?.[idx]?p.points[idx].slice().reverse().join(','):coordinatesOf(p.rows[idx])?coordinateText(coordinatesOf(p.rows[idx])):addressOf(p.rows[idx]);
 function requestMapPermission(action,key=''){if(!state.token){notify('Automatic maps and routing are temporarily unavailable. You can use manual navigation.');return;}modal('<h2 class="dialogtitle">Enable maps &amp; routing?</h2><p>Mapbox receives supplied coordinates and route locations to calculate your Safari. GPS permission is separate. Map tiles may reveal the area you view. <a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Privacy</a></p>'+btn('Enable maps',action,'primary full',key?'data-key="'+key+'"':'')+'<p class="muted">Your choice is remembered on this device when storage is available. Change it any time in Settings.</p>');}
 function resetPlan(){guidePlayer.stop();state.revision++;state.plan=null;state.index=0;state.mapPoints=[];}
-function go(tab){if(state.busy)return;if(tab!=='active')guidePlayer.stop();state.tab=tab;state.notice='';render();window.scrollTo(0,0);if(tab==='explore')maybeLocate();}
+function go(tab){if(state.busy)return;if(tab!=='active')guidePlayer.stop();state.tab=tab;state.notice='';render();window.scrollTo(0,0);if(tab==='explore'){if(state.catalogMode==='auto'&&state.catalogStatus==='idle')void loadNearby({locate:true,force:true});else maybeLocate();}}
 function notify(s){state.notice=s;render()}
 function modal(html){body.innerHTML=html;if(!dialog.open)dialog.showModal();}
 function close(){dialog.close();body.innerHTML='';}
@@ -116,11 +117,18 @@ function mapPanel(){
  '<div class="map"><div id="interactive-map" class="interactive-map" aria-label="Interactive display map"></div><p id="mapempty" '+(points.length?'hidden':'')+'>No mapped locations match your filters.</p><p id="maperror" class="muted" hidden>Map unavailable. Use the display list below.</p></div>'+
  '<div class="map-legend" aria-label="Map marker legend">'+[['available','Display'],['favorite','Favorite'],['visited','Visited'],['selected','Must-see'],['closed','Unavailable']].map(([v,l])=>'<span><i class="legend-bulb '+v+'"></i>'+l+'</span>').join('')+'</div><small>Tap a lightbulb to view a display. Red does not mean open now.</small>';
 }
+function chooseRegionPanel(){
+ if(!state.regions.length)return '';
+ return '<div class="panel"><label for="fallback-region">Choose an area</label><select id="fallback-region"><option value="">Select a nearby city</option>'+state.regions.map(r=>'<option value="'+esc(r.id)+'" '+(state.regionChoice===r.id?'selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></div>';
+}
 function explore(fav=false){
- const list=visibleRows(fav);
- return '<div class="titlebar"><h2>'+(fav?'Favorites':'Explore Displays')+'</h2>'+(!fav?(state.file?btn(state.gpsStatus==='locating'?'Locating…':'⌖ My Location','locate','outline',state.gpsStatus==='locating'?'disabled':''):btn('Import CSV','import','secondary')):'')+'</div>'+
- (!fav&&!state.file?'<div class="panel empty"><img src="./icon.png" alt=""><h3>Festive Lights &amp; Scenic Drives</h3><p>Import your Christmas display CSV to begin your adventure.</p>'+btn('Choose CSV file','import','primary full')+'<p class="muted">Your list is loaded on this device only.</p></div>':!fav?mapPanel():'')+
- (state.data.length?'<div class="field"><label for="search">Find a display</label><input id="search" placeholder="Name or address" value="'+esc(state.query)+'"></div><div class="row"><label for="listfilter">Filter</label><select id="listfilter"><option value="all">All displays</option><option value="unvisited" '+(state.filter==='unvisited'?'selected':'')+'>Unvisited</option><option value="free" '+(state.filter==='free'?'selected':'')+'>Free only</option></select></div>'+(!fav?'<div class="row"><label for="radius">Within</label><select id="radius" '+(currentGPS()?'':'disabled')+'><option value="all">Any distance</option>'+[5,10,25,50].map(n=>'<option value="'+n+'" '+(String(n)===state.radius?'selected':'')+'>'+n+' mi</option>').join('')+'</select></div>':'')+'<div id="displaylist">'+(list.length?list.map(displayRow).join(''):'<p class="empty muted">No matching displays.</p>')+'</div>':'')+
+ const list=visibleRows(fav),loading=state.catalogStatus==='loading'||state.gpsStatus==='locating';
+ return '<div class="titlebar"><h2>'+(fav?'Favorites':'Explore Displays')+'</h2>'+(!fav?btn(loading?'Locating…':'⌖ My Location','locate','outline',loading?'disabled':''):'')+'</div>'+
+ (!fav&&state.catalogNotice?info(state.catalogNotice,'warning'):'')+
+ (!fav&&!state.data.length?(loading?'<p role="status" class="muted">Finding Christmas displays near you…</p>':'<div class="panel empty"><h3>No nearby displays loaded</h3><p>Allow location access or choose an available area below.</p></div>'):'')+
+ (!fav&&state.catalogMode==='auto'&&(state.regionChoice||state.gpsStatus==='unavailable'||state.catalogStatus==='empty'||state.catalogStatus==='error')?chooseRegionPanel():'')+
+ (!fav&&state.data.length?mapPanel():'')+
+ (state.data.length?'<div class="field"><label for="search">Find a display</label><input id="search" placeholder="Name or address" value="'+esc(state.query)+'"></div><div class="row"><label for="listfilter">Filter</label><select id="listfilter"><option value="all">All displays</option><option value="unvisited" '+(state.filter==='unvisited'?'selected':'')+'>Unvisited</option><option value="free" '+(state.filter==='free'?'selected':'')+'>Free only</option></select></div>'+(!fav?'<div class="row"><label for="radius">Within</label><select id="radius" '+(currentGPS()?'':'disabled')+'><option value="all" '+(state.radius==='all'?'selected':'')+'>All regional displays</option>'+[5,10,25,50,100].map(n=>'<option value="'+n+'" '+(String(n)===state.radius?'selected':'')+'>'+n+' mi</option>').join('')+'</select></div>':'')+'<div id="displaylist">'+(list.length?list.map(displayRow).join(''):'<p class="empty muted">No matching displays.</p>')+'</div>':'')+
  (state.data.length?btn('Plan My Safari','plan','primary full',list.length?'':'disabled'):'');
 }
 function eligible(r,ignoreSelected=false){
@@ -131,7 +139,7 @@ function planScreen(){
  const cnt=candidates().filter(r=>eligible(r)).length;
  const available=candidates().filter(r=>eligible(r,true));
  return '<div class="titlebar"><h2>Plan My Safari ✨</h2>'+btn('Reset','reset','link')+'</div>'+
- (!state.file?info('Import your display CSV before planning a safari.','warning')+btn('Import CSV','import','primary full'):'')+
+ (!state.file?info('No display catalog loaded. Open Explore to find displays.','warning')+btn('Explore displays','explore','primary full'):'')+
  '<div class="panel"><div class="field"><label for="startmode">Start</label><select id="startmode"><option value="gps">Current location</option><option value="custom" '+(state.startMode==='custom'?'selected':'')+'>Custom coordinates</option></select></div>'+
  (state.startMode==='gps'?'<div class="row"><small>'+ (freshGPS()?'GPS location acquired':'Location requested only when you tap below or plan')+'</small>'+btn('Use GPS','gps')+'</div>':'<div class="field"><label for="startaddr">Starting coordinates (latitude, longitude)</label><input id="startaddr" value="'+esc(state.start)+'" placeholder="35.9500, -83.9200"></div>')+
  '<div class="field" style="margin-top:12px"><label for="endmode">End</label><select id="endmode"><option value="return">Back to start</option><option value="custom" '+(state.endMode==='custom'?'selected':'')+'>Different destination</option></select></div>'+
@@ -178,16 +186,38 @@ function render(){
  const container=$('interactive-map');if(container&&linked()){const p=state.plan;const points=state.tab==='review'&&p?.points?[{coords:p.points[0],label:p.startLabel,number:p.end===0?'S/E':'S'},...p.order.map((i,n)=>({coords:p.points[i],label:labelOf(p.rows[i]),number:String(n+1),key:keyOf(p.rows[i])})),...(p.end?[{coords:p.points[p.end],label:p.endLabel,number:'E'}]:[])]:explorationPoints(); state.recenter=Boolean(state.recenter&&state.tab==='explore'); mountInteractiveMap(container,points,state.token,oldMap,k=>{const r=byKey(k);if(r)details(r)},state.tab==='review'?p?.road?.geometry:null,{mode:state.tab,recenter:state.recenter,vehicle}).catch(()=>{const error=$('maperror');if(error)error.hidden=false;});state.recenter=false;}else unmountInteractiveMap();
 }
 function settings(){
- modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.1.10 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending display coordinates and start/end coordinates to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+(state.file?btn('Manage displays','manage','outline full'):'')+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Private test CSV stays in memory; re-import after reload. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
+ modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.1.11 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending display coordinates and start/end coordinates to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+'<div class="panel"><h3>Owner testing</h3>'+btn('Import private CSV','import','outline full')+btn('Reload nearby displays','reload-catalog','outline full')+'</div>'+(state.file?btn('Manage displays','manage','outline full'):'')+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Public regional catalogs load automatically. Private CSV imports override the catalog for this session only; export edits before reloading. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
+}
+async function loadNearby({locate=false,regionId='',force=false}={}){
+ if(state.catalogMode!=='auto'||state.busy||state.tab!=='explore')return;
+ const rev=++state.catalogRev;state.catalogStatus='loading';state.catalogNotice='';render();
+ const isCurrent=()=>rev===state.catalogRev&&state.catalogMode==='auto';
+ try{
+  const index=await getRegions();if(!isCurrent())return;
+  state.regions=index.value;
+  if(locate){state.regionChoice='';state.gpsStatus='locating';render();try{await gps(true);state.gpsStatus='ready';state.recenter=true;}catch{state.gpsStatus='unavailable';}}
+  if(!isCurrent())return;
+  const origin=currentGPS(),regions=regionId?state.regions.filter(r=>r.id===regionId):nearbyRegions(state.regions,origin,state.radius);
+  if(!regions.length){state.catalogStatus='empty';state.catalogNotice=origin?'No catalog coverage near your location yet. Choose an area to browse.':'Location unavailable. Choose an area or retry My Location.';if(!state.file||locate){resetPlan();state.data=[];state.file='';state.catalogKey='';}return;}
+  const key=regions.map(r=>r.id).join('|');
+  if(!force&&state.catalogKey===key){state.catalogStatus='ready';state.catalogNotice=(index.cached?'Using saved regional index; updates unavailable. ':'')+(state.data.some(r=>!coordinatesOf(r))?'Some displays need coordinates; their distance is unknown and they cannot be mapped.':'');return;}
+  const result=await getRegionalDisplays(regions);if(!isCurrent())return;
+  if(state.tab!=='explore'){state.catalogStatus='idle';return;}
+  resetPlan();state.data=result.data;state.headers=result.headers;state.file=regions.map(r=>r.name).join(' + ');state.catalogKey=key;state.catalogStatus='ready';
+  state.chosen=new Set(result.data.slice(0,23).map(keyOf));state.must.clear();state.scope=null;state.scopeKind='all';
+  const warnings=[];if(index.cached||result.cached)warnings.push('Using saved regional data; updates unavailable.');if(result.failed)warnings.push('Some regional files could not be loaded.');if(result.missing)warnings.push(result.missing+' displays need coordinates; distance unknown and not mapped.');if(result.issues)warnings.push(result.issues+' duplicate or invalid rows skipped.');
+  state.catalogNotice=warnings.join(' ');
+ }catch(e){if(isCurrent()){state.catalogStatus='error';state.catalogNotice='Display catalog unavailable. Retry My Location or use Settings to import a private CSV.';}}
+ finally{if(isCurrent())render();}
 }
 // The alpha file picker is a temporary catalog source, used once per session.
 // Cancellation or invalid input leaves the picker available.
 function chooseCSV(){
- if(state.file)return;
+ if(state.busy)return;
  const input=$('csvfile');input.value='';input.click();
 }
 async function loadCSV(file){
- if(!file||state.busy||state.file)return;
+ if(!file||state.busy)return;
  setBusy(true);
  try{
   if(file.size>5*1024*1024)throw Error('CSV exceeds the 5 MB alpha limit.');
@@ -196,7 +226,7 @@ async function loadCSV(file){
   const warnings=[];
   if(result.issues.length)warnings.push(result.issues.length+' invalid/duplicate '+(result.issues.length===1?'row skipped':'rows skipped')+'. '+result.issues.slice(0,5).join(' '));
   if(missing)warnings.push(missing+' '+(missing===1?'display needs':'displays need')+' coordinates.');
-  resetPlan();state.data=result.data;state.headers=result.headers;state.file=file.name;
+  state.catalogRev++;state.catalogMode='manual';state.regionChoice='';state.catalogStatus='ready';state.catalogNotice='';close();resetPlan();state.data=result.data;state.headers=result.headers;state.file=file.name;
   state.must.clear();state.chosen=new Set(result.data.slice(0,23).map(keyOf));
   state.query='';state.filter='all';state.radius='all';state.scope=null;state.scopeKind='all';
   state.tab='explore';state.notice=warnings.join(' ');window.scrollTo(0,0);
@@ -215,7 +245,7 @@ async function gps(force=false){
  if(!navigator.geolocation)throw Error('GPS is unavailable. Choose custom start.');
  state.gpsRequest=new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>{
  const coords=[p.coords.longitude,p.coords.latitude];state.gps={coords,timestamp:p.timestamp,accuracy:p.coords.accuracy};resolve(coords);
- },()=>{state.gps=null;state.radius='all';reject(Error('Location unavailable. Allow location or choose a custom start.'));},{enableHighAccuracy:false,timeout:12000,maximumAge:force?0:30000}));
+ },()=>{state.gps=null;reject(Error('Location unavailable. Allow location or choose a custom start.'));},{enableHighAccuracy:false,timeout:12000,maximumAge:force?0:30000}));
  try{return await state.gpsRequest}finally{state.gpsRequest=null}
 }
 async function generate(manual=false){
@@ -269,12 +299,14 @@ document.addEventListener('click',async e=>{
  case 'settings':settings();break;
  case 'allow-route':case 'allow-map':state.consent=true;write('mapsConsent',true);close();if(a==='allow-route')await generate(false);else await showMap();break;
  case 'import':chooseCSV();break;
+ case 'explore':go('explore');break;
+ case 'reload-catalog':if(state.catalogMode==='manual'&&!confirm('Reload public displays? Export private edits first.'))break;close();state.catalogMode='auto';state.catalogStatus='ready';state.catalogKey='';state.regionChoice='';go('explore');void loadNearby({locate:true,force:true});break;
  case 'manage':manage();break;
  case 'add':edit(null);break;
  case 'edit':if(r)edit(r);break;
  case 'delete':if(r&&confirm('Remove this display from the loaded CSV? The source file is unchanged.')){state.data=state.data.filter(x=>x!==r);state.must.delete(k);state.chosen.delete(k);state.scope?.delete(k);resetPlan();manage();render()}break;
  case 'export':{if(!confirm('Export a revised copy? The original CSV will not be overwritten. Open only trusted CSVs in spreadsheet programs; formula-like text is preserved.'))return;const blob=new Blob([serializeCSV(state.data,state.headers)],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=(state.file.replace(/\.csv$/i,'')||'Jingle_Safari')+'-revised.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);break;}
- case 'forget':if(confirm('Forget the loaded CSV, current route and saved favorites/visits on this device?')){close();resetPlan();state.consent=false;write('mapsConsent',false);state.data=[];state.file='';state.gps=null;state.gpsStatus='idle';state.scope=null;state.radius='all';state.must.clear();state.chosen.clear();state.favorites.clear();state.visited.clear();try{Object.keys(localStorage).filter(k=>k.startsWith('jingle-v01-visited-')||k==='jingle-v01-favorites').forEach(k=>localStorage.removeItem(k))}catch{}go('explore')}break;
+ case 'forget':if(confirm('Forget the loaded CSV, current route and saved favorites/visits on this device?')){close();resetPlan();state.consent=false;write('mapsConsent',false);state.catalogRev++;state.catalogKey='';state.catalogStatus='idle';state.catalogNotice='';state.catalogMode='auto';state.data=[];state.file='';state.gps=null;state.gpsStatus='idle';state.scope=null;state.radius='all';state.must.clear();state.chosen.clear();state.favorites.clear();state.visited.clear();try{Object.keys(localStorage).filter(k=>k.startsWith('jingle-v01-visited-')||k==='jingle-v01-favorites').forEach(k=>localStorage.removeItem(k))}catch{}go('explore')}break;
  case 'location-review':if(r)locationReview(r);break;
  case 'detail':if(r)details(r);break;
  case 'favorite':if(state.favorites.has(k))state.favorites.delete(k);else state.favorites.add(k);saveLocal();render();break;
@@ -285,7 +317,7 @@ document.addEventListener('click',async e=>{
  case 'selectall':state.chosen=new Set(candidates().filter(r=>eligible(r,true)).slice(0,23).map(keyOf));render();break;
  case 'clear':state.chosen.clear();state.must.clear();render();break;
  case 'gps':try{await gps();notify('GPS acquired. Route planning uses this recent location.')}catch(err){notify('Error: '+err.message)}break;
- case 'map':await showMap();break;case 'locate':if(linked())await refreshLocation();else await showMap();break;
+ case 'map':await showMap();break;case 'locate':if(state.catalogMode==='auto')await loadNearby({locate:true,force:true});else await refreshLocation();break;
  case 'generate':await generate(false);break;
  case 'manual':await generate(true);break;
  case 'up':case 'down':case 'remove':{const p=state.plan;if(!p)break;if(a==='remove'){if(p.order.length<=1||state.must.has(keyOf(p.rows[p.order[i]])))return;p.order.splice(i,1)}else{const j=i+(a==='up'?-1:1);if(j>=0&&j<p.order.length)[p.order[i],p.order[j]]=[p.order[j],p.order[i]];}if(p.points){p.omissionsAccepted=false;p.road=null;p.roadError='';setBusy(true);await updateRoad(p);setBusy(false);}else render();break;}
@@ -302,10 +334,12 @@ document.addEventListener('click',async e=>{
 });
 
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='time'){state.budget=Number(t.value);$('timeout').textContent=clock(state.budget);resetPlan()}if(t.id==='startaddr'){state.start=t.value;resetPlan()}if(t.id==='endaddr'){state.end=t.value;resetPlan()}if(t.id==='search'){state.query=t.value;const pos=t.selectionStart;render();const next=$('search');if(next){next.focus({preventScroll:true});next.setSelectionRange(pos,pos);}}});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='omission-ack'){if(state.plan)state.plan.omissionsAccepted=t.checked;render();return}if(t.id==='maps-consent'){state.consent=t.checked;write('mapsConsent',state.consent);resetPlan();render();if(state.consent&&state.tab==='explore')maybeLocate();return}if(t.id==='radius'){state.radius=t.value;render();return}if(t.id==='listfilter'){state.filter=t.value;render();return}if(t.id==='nav'){state.nav=t.value;write('nav',state.nav);render();return}if(t.id==='guide-setting'){setGuideEnabled(t.checked);return}if(t.id==='reduce-setting'){state.reduce=t.checked;write('reduce',state.reduce);updateHeaderMotion();return}if(t.dataset.candidate){if(t.checked)state.chosen.add(t.dataset.candidate);else{state.chosen.delete(t.dataset.candidate);state.must.delete(t.dataset.candidate)}resetPlan();render();return}switch(t.id){case 'date':selectDate(t.value);break;case 'dwell':state.dwell=Number(t.value);break;case 'unknown':state.unknown=t.checked;break;case 'exclude':state.excludeVisited=t.checked;break;case 'freeonly':state.freeOnly=t.checked;break;case 'startmode':state.startMode=t.value;break;case 'endmode':state.endMode=t.value;break;default:return}resetPlan();render()});
-setInterval(()=>{if(state.tab==='explore'&&state.data.length&&state.consent&&!document.hidden&&state.gpsStatus==='ready'&&!freshGPS()&&!dialog.open&&document.activeElement?.id!=='search'){void refreshLocation(false);}},5000);
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='omission-ack'){if(state.plan)state.plan.omissionsAccepted=t.checked;render();return}if(t.id==='maps-consent'){state.consent=t.checked;write('mapsConsent',state.consent);resetPlan();render();if(state.consent&&state.tab==='explore')maybeLocate();return}if(t.id==='fallback-region'){state.regionChoice=t.value;if(t.value)void loadNearby({regionId:t.value,force:true});return}if(t.id==='radius'){state.radius=t.value;render();if(state.catalogMode==='auto'&&currentGPS()&&state.catalogStatus!=='loading')void loadNearby();return}if(t.id==='listfilter'){state.filter=t.value;render();return}if(t.id==='nav'){state.nav=t.value;write('nav',state.nav);render();return}if(t.id==='guide-setting'){setGuideEnabled(t.checked);return}if(t.id==='reduce-setting'){state.reduce=t.checked;write('reduce',state.reduce);updateHeaderMotion();return}if(t.dataset.candidate){if(t.checked)state.chosen.add(t.dataset.candidate);else{state.chosen.delete(t.dataset.candidate);state.must.delete(t.dataset.candidate)}resetPlan();render();return}switch(t.id){case 'date':selectDate(t.value);break;case 'dwell':state.dwell=Number(t.value);break;case 'unknown':state.unknown=t.checked;break;case 'exclude':state.excludeVisited=t.checked;break;case 'freeonly':state.freeOnly=t.checked;break;case 'startmode':state.startMode=t.value;break;case 'endmode':state.endMode=t.value;break;default:return}resetPlan();render()});
+setInterval(()=>{if(state.tab==='explore'&&state.data.length&&!document.hidden&&state.gpsStatus==='ready'&&!freshGPS()&&!dialog.open&&document.activeElement?.id!=='search'&&state.catalogStatus!=='loading'){void refreshLocation(false);}},5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.tab==='explore'&&state.catalogMode==='auto'&&!dialog.open&&!state.busy&&state.catalogStatus!=='loading'&&!freshGPS()&&!state.regionChoice)void loadNearby({locate:true});});
 state.token=await loadMapConfig();
 render();
+void loadNearby({locate:true,force:true});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
 

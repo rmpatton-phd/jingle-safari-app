@@ -109,10 +109,10 @@ export function distanceMiles(a,b){
  const h=Math.sin(dLat/2)**2+Math.cos(a[1]*rad)*Math.cos(b[1]*rad)*Math.sin(dLon/2)**2;
  return 3958.7613*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
 }
-export function filterDisplays(rows,{favorites=new Set(),visited=new Set(),fav=false,query='',filter='all',origin=null,radius='all'}={}){
+export function filterDisplays(rows,{favorites=new Set(),visited=new Set(),fav=false,query='',filter='all',origin=null,radius='all',includeUnknownDistance=false}={}){
  const q=query.trim().toLowerCase();
  const distance=r=>coordinatesOf(r)&&origin?distanceMiles(origin,coordinatesOf(r)):Infinity;
- const result=rows.filter(r=>(!fav||favorites.has(keyOf(r)))&&(!q||[labelOf(r),addressOf(r)].join(' ').toLowerCase().includes(q))&&(filter==='all'||filter==='unvisited'&&!visited.has(keyOf(r))||filter==='free'&&r.admission==='free')&&(!origin||fav||radius==='all'||distance(r)<=Number(radius)));
+ const result=rows.filter(r=>(!fav||favorites.has(keyOf(r)))&&(!q||[labelOf(r),addressOf(r)].join(' ').toLowerCase().includes(q))&&(filter==='all'||filter==='unvisited'&&!visited.has(keyOf(r))||filter==='free'&&r.admission==='free')&&(!origin||fav||radius==='all'||(includeUnknownDistance&&!coordinatesOf(r))||distance(r)<=Number(radius)));
  return origin?result.sort((a,b)=>distance(a)-distance(b)):result;
 }
 export function markerStatus({closed,selected,favorite,visited}){
@@ -126,10 +126,9 @@ export function formatAccuracy(meters){
  return feet>=5280? (feet/5280).toFixed(1)+' mi':Math.round(feet)+' ft';
 }
 
-// Match Jingle Jeep v1.5: rotate the full 17-bulb color sequence right once per second.
+// Rotate the four-color palette itself, so all 17 bulbs change every second.
 export const headerPalette=Object.freeze(['#ff5858','#ffdc62','#5bf69a','#65c8ff']);
 export function headerChaseColors(elapsedMs,reduced=false){
-  const base=Array.from({length:17},(_,i)=>headerPalette[i%headerPalette.length]);
-  const shift=reduced?0:Math.floor(Math.max(0,elapsedMs)/1000)%base.length;
-  return base.map((_,i)=>base[(i-shift+base.length)%base.length]);
+  const n=headerPalette.length,shift=reduced?0:Math.floor(Math.max(0,elapsedMs)/1000)%n;
+  return Array.from({length:17},(_,i)=>headerPalette[(i-shift+n)%n]);
 }

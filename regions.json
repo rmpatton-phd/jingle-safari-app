@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "regions": [
+    {
+      "id": "knoxville-tn",
+      "name": "Knoxville, TN",
+      "center": [
+        -83.9207,
+        35.9606
+      ],
+      "coverageMiles": 35,
+      "file": "Knoxville_TN_2026.csv",
+      "season": "2026-27"
+    },
+    {
+      "id": "louisville-ky",
+      "name": "Louisville, KY",
+      "center": [
+        -85.7585,
+        38.2527
+      ],
+      "coverageMiles": 40,
+      "file": "Louisville_KY_2026.csv",
+      "season": "2026-27"
+    },
+    {
+      "id": "nashville-tn",
+      "name": "Nashville, TN",
+      "center": [
+        -86.7816,
+        36.1627
+      ],
+      "coverageMiles": 55,
+      "file": "Nashville_TN_2026.csv",
+      "season": "2026-27"
+    }
+  ]
+}
