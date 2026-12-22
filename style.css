@@ -26,3 +26,24 @@ nav [data-tab=explore] svg{color:#21764b}nav [data-tab=plan] svg{color:#a57519}n
 .gps-marker{width:48px;height:40px;background:#fffdf4;border:2px solid #21764b;border-radius:12px;overflow:hidden;cursor:default}.gps-marker img{width:100%;height:100%;object-fit:contain}
 #mapempty{padding:10px}.row label{flex-shrink:0}.close{min-width:44px;min-height:44px}
 @media(max-width:360px){nav button{font-size:11px}.brand h1{font-size:25px}.brand img{width:24%}.brand p{font-size:10px}}
+
+/* v0.1.6: true cutout artwork, natural evergreen and distinct C7-style bulbs. */
+.brand img{border:0;border-radius:0;mask-image:none;-webkit-mask-image:none;background:transparent;object-fit:contain;align-self:center;filter:drop-shadow(0 2px 4px #002c2080)}
+.lights{height:37px;padding:6px 12px 0;margin-top:8px;overflow:hidden}
+.lights::before{inset:0;clip-path:none;background: url('./garland.webp?v=0.1.6') center / auto 158% repeat-x;opacity:1}
+.lights b{width:9px;height:15px;z-index:1}
+.bulb-marker,.legend-bulb{--pin:#b52d35;--glass-light:#fff6;--symbol:#fff;--edge:#263c31;background:none;border:0;border-radius:0;box-shadow:none;color:var(--symbol);overflow:visible;position:relative}
+.bulb-marker{width:34px;height:45px;padding:0;display:flex;justify-content:center;align-items:flex-start;filter:drop-shadow(0 1px 1px #18322c80)}
+/* A ribbed, squared-off socket at the top and a pointed, elongated glass lens below it. */
+.bulb-marker::before,.legend-bulb::before{content:"";position:absolute;top:2px;left:50%;transform:translateX(-50%);width:15px;height:10px;background:repeating-linear-gradient(90deg,#153d2a 0 3px,#335e43 3px 4px);border:1px solid #d4e6d3;border-radius:2px 2px 1px 1px;z-index:2;box-shadow:0 0 0 1px #284737}
+.bulb-marker::after,.legend-bulb::after{content:none}
+.bulb-glass{position:absolute;top:11px;left:4px;width:26px;height:33px;display:grid;place-items:center;isolation:isolate;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 1px #18352d);}
+.bulb-glass::before,.legend-bulb::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 34% 25%,#fff8 0 12%,transparent 37%),linear-gradient(135deg,#ffffff25 0%,transparent 42%,#0004 100%),var(--pin);clip-path:polygon(29% 0,71% 0,80% 9%,91% 21%,97% 37%,96% 50%,88% 64%,72% 79%,50% 100%,28% 79%,12% 64%,4% 50%,3% 37%,9% 21%,20% 9%);}
+.bulb-status{font-size:15px;font-weight:800;line-height:1;transform:translateY(-3px);color:var(--symbol);text-shadow:0 1px 1px #0003}
+.bulb-marker.favorite,.legend-bulb.favorite{--pin:#d7a02d;--symbol:#33260b}.bulb-marker.visited,.legend-bulb.visited{--pin:#287347}.bulb-marker.selected,.legend-bulb.selected{--pin:#2868aa}.bulb-marker.closed,.legend-bulb.closed{--pin:#6a7270}
+.legend-bulb{width:12px;height:17px;display:inline-block;filter:drop-shadow(0 0 1px #38533f)}
+.legend-bulb::before{width:6px;height:4px;top:0;border:0;box-shadow:none}
+.legend-bulb::after{content:"";top:4px;bottom:0;left:1px;right:1px;width:auto;height:auto;border:0;border-radius:0;z-index:0}
+.gps-marker{width:58px;height:46px;background:transparent;border:0;border-radius:0;overflow:visible;box-shadow:none;filter:drop-shadow(0 1px 1px #fff) drop-shadow(0 1px 2px #1b472a90)}
+.gps-marker img{width:100%;height:100%;object-fit:contain;background:transparent}
+.bulb-marker:focus-visible{outline:3px solid #ab7207;outline-offset:2px;border-radius:5px}

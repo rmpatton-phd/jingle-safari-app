@@ -118,3 +118,10 @@ export function filterDisplays(rows,{favorites=new Set(),visited=new Set(),fav=f
 export function markerStatus({closed,selected,favorite,visited}){
  return closed?'closed':selected?'selected':favorite?'favorite':visited?'visited':'available';
 }
+
+// Geolocation provides meters, but the personal-testing UI displays US customary units.
+export function formatAccuracy(meters){
+ const feet=Number(meters)/0.3048;
+ if(!Number.isFinite(feet)||feet<0)return 'unknown';
+ return feet>=5280? (feet/5280).toFixed(1)+' mi':Math.round(feet)+' ft';
+}

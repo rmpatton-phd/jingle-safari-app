@@ -20,9 +20,9 @@ function updateMarkers(sdk,m,points,onDisplay,vehicle){
   el.setAttribute('aria-label',p.label);el.title=p.label;
   if(p.status==='gps'){const img=document.createElement('img');img.src=vehicle;img.alt='';el.append(img);}
   else if(p.number)el.textContent=p.number;
-  else el.textContent=({favorite:'♥',visited:'✓',selected:'★',closed:'×',available:'•'})[p.status]||'•';
+  else {const glass=document.createElement('span');glass.className='bulb-glass';glass.setAttribute('aria-hidden','true');const symbol=document.createElement('span');symbol.className='bulb-status';symbol.textContent=({favorite:'♥',visited:'✓',selected:'★',closed:'×',available:'•'})[p.status]||'•';glass.append(symbol);el.append(glass);}
   if(p.key)el.addEventListener('click',e=>{e.stopPropagation();onDisplay(p.key)});
-  markers.push(new sdk.Marker({element:el}).setLngLat(p.coords).addTo(m));
+  markers.push(new sdk.Marker({element:el}).setLngLat(p.coords).addTo(m));if(p.key){el.setAttribute('role','button');}else if(p.status==='gps'){el.setAttribute('role','img');}
  }
 }
 export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null,{mode:nextMode='review',recenter=false,vehicle=''}={}){
