@@ -1,7 +1,7 @@
-import {columns,coordinatesOf,parseCSV,serializeCSV,addressOf,labelOf,keyOf,hash,availability,optimize,routeTotal,navURL,mapLookupURL,parseCoordinatePair,coordinateText,orderedRoutePoints,navigationSegments,filterDisplays,markerStatus,distanceMiles,formatAccuracy} from './core.js?v=0.1.6';
-import {roadMatrix,loadMapConfig,roadDirections} from './provider.js?v=0.1.6';
-import {mountInteractiveMap,unmountInteractiveMap} from './map.js?v=0.1.6';
-import {vehicle} from './brand.js?v=0.1.6';
+import {columns,coordinatesOf,parseCSV,serializeCSV,addressOf,labelOf,keyOf,hash,availability,optimize,routeTotal,navURL,mapLookupURL,parseCoordinatePair,coordinateText,orderedRoutePoints,navigationSegments,filterDisplays,markerStatus,distanceMiles,formatAccuracy} from './core.js?v=0.1.7';
+import {roadMatrix,loadMapConfig,roadDirections} from './provider.js?v=0.1.7';
+import {mountInteractiveMap,unmountInteractiveMap} from './map.js?v=0.1.7';
+import {vehicle} from './brand.js?v=0.1.7';
 const $=id=>document.getElementById(id),main=$('main'),dialog=$('dialog'),body=$('dialogbody');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
@@ -141,13 +141,32 @@ function render(){
  const container=$('interactive-map');if(container&&linked()){const p=state.plan;const points=state.tab==='review'&&p?.points?[{coords:p.points[0],label:p.startLabel,number:p.end===0?'S/E':'S'},...p.order.map((i,n)=>({coords:p.points[i],label:labelOf(p.rows[i]),number:String(n+1),key:keyOf(p.rows[i])})),...(p.end?[{coords:p.points[p.end],label:p.endLabel,number:'E'}]:[])]:explorationPoints(); state.recenter=Boolean(state.recenter&&state.tab==='explore'); mountInteractiveMap(container,points,state.token,oldMap,k=>{const r=byKey(k);if(r)details(r)},state.tab==='review'?p?.road?.geometry:null,{mode:state.tab,recenter:state.recenter,vehicle}).catch(()=>{const error=$('maperror');if(error)error.hidden=false;});state.recenter=false;}else unmountInteractiveMap();
 }
 function settings(){
- modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.1.6 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending display coordinates and start/end coordinates to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide enabled</label><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Private test CSV stays in memory; re-import after reload. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
+ modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.1.7 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending display coordinates and start/end coordinates to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide enabled</label><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Private test CSV stays in memory; re-import after reload. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
 }
-function importDialog(){
- modal('<h2 class="dialogtitle">Import CSV</h2><p>Choose your private display file. Latitude and longitude are supplied by you; no automatic geocoding.</p><label class="field">CSV file<input id="csvfile" type="file" accept=".csv,text/csv"></label><div id="importpreview"></div>');
- $('csvfile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const dest=$('importpreview');try{if(file.size>5*1024*1024)throw Error('CSV exceeds the 5 MB alpha limit.');const result=parseCSV(await file.text());dest.innerHTML=info(result.data.length+' valid rows. '+result.issues.length+' invalid/duplicate rows. '+result.data.filter(r=>!coordinatesOf(r)).length+' need coordinates.')+(result.issues.length?'<p class="muted">'+result.issues.slice(0,15).map(esc).join('<br>')+'</p>':'')+'<p class="muted">'+result.data.slice(0,4).map(r=>esc(labelOf(r))+' — '+esc(addressOf(r))).join('<br>')+'</p><button id="confirmimport" class="primary full">Load '+result.data.length+' displays</button>'; $('confirmimport').onclick=()=>{if(state.data.length&&!confirm('Replace the loaded list? Export unsaved edits first.'))return;resetPlan();state.data=result.data;state.headers=result.headers;state.file=file.name;state.must.clear();state.chosen=new Set(result.data.slice(0,23).map(keyOf));state.query='';state.filter='all';state.radius='all';state.scope=null;state.scopeKind='all';close();go('explore')};}catch(err){dest.innerHTML=info('Error: '+err.message,'error')}});
+// The alpha file picker is a temporary catalog source. Validate before replacing
+// the current list; a cancelled or unreadable file leaves it untouched.
+function chooseCSV(){
+ const input=$('csvfile');input.value='';input.click();
 }
-function manage(){modal('<h2 class="dialogtitle">Manage displays</h2><p class="muted">Changes are in memory until you export a revised CSV. The original file is untouched.</p><div class="row wrap">'+btn('Add display','add','secondary')+btn('Export revised CSV','export','primary')+'</div>'+state.data.map(r=>'<div class="display row"><div><b>'+esc(labelOf(r))+'</b><small>'+esc(addressOf(r))+'</small></div>'+btn('Edit','edit','outline','data-key="'+keyOf(r)+'"')+'</div>').join(''));}
+async function loadCSV(file){
+ if(!file||state.busy)return;
+ setBusy(true);
+ try{
+  if(file.size>5*1024*1024)throw Error('CSV exceeds the 5 MB alpha limit.');
+  const result=parseCSV(await file.text());
+  const missing=result.data.filter(r=>!coordinatesOf(r)).length;
+  const warnings=[];
+  if(result.issues.length)warnings.push(result.issues.length+' invalid/duplicate '+(result.issues.length===1?'row skipped':'rows skipped')+'. '+result.issues.slice(0,5).join(' '));
+  if(missing)warnings.push(missing+' '+(missing===1?'display needs':'displays need')+' coordinates.');
+  resetPlan();state.data=result.data;state.headers=result.headers;state.file=file.name;
+  state.must.clear();state.chosen=new Set(result.data.slice(0,23).map(keyOf));
+  state.query='';state.filter='all';state.radius='all';state.scope=null;state.scopeKind='all';
+  state.tab='explore';state.notice=warnings.join(' ');window.scrollTo(0,0);
+ }catch(err){state.notice='Error: '+err.message+' Existing displays are unchanged.';}
+ finally{setBusy(false);if(state.tab==='explore')maybeLocate();}
+}
+$('csvfile').addEventListener('change',e=>{const file=e.target.files?.[0];if(file)void loadCSV(file);});
+function manage(){modal('<h2 class="dialogtitle">Manage displays</h2><p class="muted">Changes are in memory until you export a revised CSV. Selecting another CSV replaces the loaded list, so export edits first. The original file is untouched.</p><div class="row wrap">'+btn('Add display','add','secondary')+btn('Export revised CSV','export','primary')+'</div>'+state.data.map(r=>'<div class="display row"><div><b>'+esc(labelOf(r))+'</b><small>'+esc(addressOf(r))+'</small></div>'+btn('Edit','edit','outline','data-key="'+keyOf(r)+'"')+'</div>').join(''));}
 function edit(r){const fields=[['name','Display name'],['address','Street address'],['city','City'],['state','State'],['zip','ZIP'],['latitude','Latitude (decimal degrees)'],['longitude','Longitude (decimal degrees)'],['display_type','Type'],['admission','Admission'],['music_fm_mhz','FM radio'],['hours_local','Hours'],['start_date','Opening date (YYYY-MM-DD)'],['end_date','Closing date (YYYY-MM-DD)'],['notes','Notes']];modal('<h2 class="dialogtitle">'+(r?'Edit display':'Add display')+'</h2><form id="editform">'+fields.map(([f,l])=>'<label class="field">'+l+'<input name="'+f+'" value="'+esc(r?.[f])+'" '+(f==='address'?'required':'')+'></label>').join('')+'<button class="primary full" type="submit">Save changes in memory</button></form>'+(r?btn('Delete display','delete','link danger','data-key="'+keyOf(r)+'"'):'')+'<div id="editerror"></div>');
  $('editform').onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.target));const record={...r,...values};if(!record.address.trim()){return}if(r&&addressOf(r)!==addressOf(record)&&coordinatesOf(r)&&record.latitude===r.latitude&&record.longitude===r.longitude){$('editerror').innerHTML=info('Address changed. Clear the old coordinates or enter newly verified coordinates.','warning');return;}if(!r||record.latitude!==r.latitude||record.longitude!==r.longitude){record.coordinate_source=coordinatesOf(record)?'Owner-entered coordinates':'';if(!state.headers.includes('coordinate_source'))state.headers.push('coordinate_source');}if((record.latitude?.trim()||record.longitude?.trim())&&!coordinatesOf(record)){$('editerror').innerHTML=info('Enter valid paired latitude and longitude, or leave both blank.','error');return;}if(state.data.some(x=>x!==r&&addressOf(x).toLowerCase().trim()===addressOf(record).toLowerCase().trim())){$('editerror').innerHTML=info('Duplicate address.','error');return;}record.display_id=r?.display_id||'JS-'+hash(addressOf(record)+Date.now());if(!r||r.start_date!==record.start_date||r.end_date!==record.end_date)record.test_window_status='';if(r){const old=keyOf(r);state.data[state.data.indexOf(r)]=record;for(const s of [state.favorites,state.visited,state.must,state.chosen,...(state.scope?[state.scope]:[])])if(s.delete(old))s.add(keyOf(record));saveLocal();}else{state.data.push(record);state.chosen.add(keyOf(record));}resetPlan();manage();render();};
 }
@@ -211,7 +230,7 @@ document.addEventListener('click',async e=>{
  switch(a){
  case 'settings':settings();break;
  case 'allow-route':case 'allow-map':state.consent=true;write('mapsConsent',true);close();if(a==='allow-route')await generate(false);else await showMap();break;
- case 'import':importDialog();break;
+ case 'import':chooseCSV();break;
  case 'manage':manage();break;
  case 'add':edit(null);break;
  case 'edit':if(r)edit(r);break;
