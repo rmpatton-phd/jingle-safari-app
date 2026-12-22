@@ -25,12 +25,12 @@ function updateMarkers(sdk,m,points,onDisplay,vehicle){
   markers.push(new sdk.Marker({element:el}).setLngLat(p.coords).addTo(m));if(p.key){el.setAttribute('role','button');}else if(p.status==='gps'){el.setAttribute('role','img');}
  }
 }
-export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null,{mode:nextMode='review',recenter=false,vehicle=''}={}){
+export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null,{mode:nextMode='review',recenter=false,remote=false,vehicle=''}={}){
  const key=JSON.stringify([points,geometry]);
  if(map&&oldNode===mapNode&&mode===nextMode&&(nextMode==='explore'||mapKey===key)){
   container.replaceWith(mapNode);map.resize();
   if(mapKey!==key){const hadGPS=markers.some(x=>x.getElement?.().classList.contains('gps-marker'));updateMarkers(window.mapboxgl,map,points,onDisplay,vehicle);mapKey=key;if(!hadGPS&&points.some(p=>p.status==='gps')&&!recenter){const bounds=new window.mapboxgl.LngLatBounds();points.forEach(p=>bounds.extend(p.coords));map.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});}}
-  if(recenter){const gps=points.find(p=>p.status==='gps');if(gps)map.easeTo({center:gps.coords,zoom:Math.max(12,map.getZoom()),duration:0});}
+  if(recenter){if(remote&&points.length){const bounds=new window.mapboxgl.LngLatBounds();points.forEach(p=>bounds.extend(p.coords));if(points.length>1)map.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});else map.easeTo({center:points[0].coords,zoom:12,duration:0});}else{const gps=points.find(p=>p.status==='gps');if(gps)map.easeTo({center:gps.coords,zoom:Math.max(12,map.getZoom()),duration:0});}}
   return;
  }
  unmountInteractiveMap();if(!points?.length)return;const rev=generation;
