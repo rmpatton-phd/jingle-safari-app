@@ -44,3 +44,12 @@ export async function retrieveAddress(id,session,token,fetcher=fetch){
  if(!validCoords(coords)||!p)throw Error('Address location unavailable. Try another match.');
  return {coords,label:p.full_address||[p.name,p.place_formatted].filter(Boolean).join(', ')};
 }
+
+// Paid permanent lookup only after an explicit Save Base Camp action.
+export async function permanentAddress(address,token,fetcher=fetch){
+ const q=String(address).trim();if(q.length<8)throw Error('Enter the complete street address, city and state.');
+ const j=await request('/search/geocode/v6/forward',{q,access_token:token,permanent:'true',autocomplete:'false',country:'US',types:'address',limit:'3'},fetcher);
+ const match=f=>{const p=f?.properties,m=p?.match_code,c=p?.coordinates;return p?.feature_type==='address'&&validCoords(f.geometry?.coordinates)&&['exact','high'].includes(m?.confidence)&&m?.address_number==='matched'&&m?.street==='matched'&&['matched','inferred'].includes(m?.region)&&['matched','inferred'].includes(m?.place)&&['rooftop','parcel','point'].includes(c?.accuracy);};
+ const found=(j.features||[]).filter(match);if(found.length!==1)throw Error('No unique precise address match. Check the house number, street, city and state.');
+ return {label:found[0].properties.full_address||found[0].properties.name,coords:found[0].geometry.coordinates};
+}
