@@ -50,3 +50,14 @@ nav [data-tab=explore] svg{color:#21764b}nav [data-tab=plan] svg{color:#a57519}n
 
 /* Jingle Jeep slow chase: JS rotates the colors without brightness animation. */
 .lights b{animation:none;opacity:1;filter:none}
+
+/* Fixed, safe-area-aware primary action: separate from main navigation. */
+:root{--nav-height:calc(84px + env(safe-area-inset-bottom));--dock-height:68px}
+.primary-dock{position:fixed;z-index:4;bottom:var(--nav-height);left:50%;transform:translateX(-50%);width:min(100%,720px);padding:9px 16px;background:var(--paper);border-top:1px solid var(--line);box-shadow:0 -4px 14px #073c2b12}
+main:has(.primary-dock){padding-bottom:calc(var(--nav-height) + var(--dock-height) + 18px)}
+.primary-dock .row{gap:10px}.primary-dock .row .outline{flex:none}
+.fm-card{display:flex;align-items:center;gap:16px;background:#075037;color:#fff;border-radius:14px;padding:16px;margin:12px 0}.fm-card>span{font-size:30px;color:var(--gold)}.fm-card small{display:block;color:var(--gold)}.fm-card strong{display:block;font-size:32px;line-height:1.2;font-variant-numeric:tabular-nums}
+.fm-marker{position:absolute;top:-4px;right:-10px;background:#075037;color:#fff;border:1.5px solid white;border-radius:10px;font-size:10px;font-weight:800;padding:2px 3px;line-height:1.1;box-shadow:0 1px 3px #0005;pointer-events:none}
+#address-results button{text-align:left;justify-content:flex-start;white-space:normal;overflow-wrap:anywhere}
+
+.fm-inline{font-weight:700;color:#075037}

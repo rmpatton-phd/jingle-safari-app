@@ -21,6 +21,7 @@ function updateMarkers(sdk,m,points,onDisplay,vehicle){
   if(p.status==='gps'){const img=document.createElement('img');img.src=vehicle;img.alt='';el.append(img);}
   else if(p.number)el.textContent=p.number;
   else {const glass=document.createElement('span');glass.className='bulb-glass';glass.setAttribute('aria-hidden','true');const symbol=document.createElement('span');symbol.className='bulb-status';symbol.textContent=({favorite:'♥',visited:'✓',selected:'★',closed:'×',available:'•'})[p.status]||'•';glass.append(symbol);el.append(glass);}
+  if(p.fm&&!p.number){const badge=document.createElement('span');badge.className='fm-marker';badge.textContent='FM';badge.setAttribute('aria-hidden','true');el.append(badge);}
   if(p.key)el.addEventListener('click',e=>{e.stopPropagation();onDisplay(p.key)});
   markers.push(new sdk.Marker({element:el}).setLngLat(p.coords).addTo(m));if(p.key){el.setAttribute('role','button');}else if(p.status==='gps'){el.setAttribute('role','img');}
  }

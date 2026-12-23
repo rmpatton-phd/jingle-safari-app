@@ -48,7 +48,7 @@ export function availability(r,date){
   return 'scheduled';
 }
 export function routeTotal(order,matrix,start,end,dwell){
-  const path=[start,...order,end];let drive=0;
+  const path=[start,...order,...(end===null?[]:[end])];let drive=0;
   for(let i=1;i<path.length;i++){const v=path[i]===path[i-1]?0:matrix[path[i-1]]?.[path[i]];if(typeof v!=='number'||!Number.isFinite(v)||v<0)return {drive:Infinity,total:Infinity};drive+=v;}
   return {drive,total:drive+dwell*60*order.length};
 }
@@ -60,7 +60,7 @@ export function optimize({matrix,start=0,end=0,candidates,must=[],budget,dwell})
   let order=[];
   if(must.length){
     const n=must.length,states=new Map();
-    const edge=(a,b)=>a===b?0:typeof matrix[a]?.[b]==='number'&&Number.isFinite(matrix[a][b])&&matrix[a][b]>=0?matrix[a][b]:Infinity;
+    const edge=(a,b)=>b===null||a===b?0:typeof matrix[a]?.[b]==='number'&&Number.isFinite(matrix[a][b])&&matrix[a][b]>=0?matrix[a][b]:Infinity;
     for(let i=0;i<n;i++)states.set((1<<i)+':'+i,{cost:edge(start,must[i]),path:[must[i]]});
     for(let mask=1;mask<(1<<n);mask++)for(let j=0;j<n;j++){const prev=states.get(mask+':'+j);if(!prev||!Number.isFinite(prev.cost))continue;for(let k=0;k<n;k++){if(mask&(1<<k))continue;const m=mask|(1<<k),key=m+':'+k,c=prev.cost+edge(must[j],must[k]);if(c<(states.get(key)?.cost??Infinity))states.set(key,{cost:c,path:[...prev.path,must[k]]});}}
     let best=Infinity;for(let j=0;j<n;j++){const st=states.get(((1<<n)-1)+':'+j);if(st&&st.cost+edge(must[j],end)<best){best=st.cost+edge(must[j],end);order=st.path;}}
@@ -85,7 +85,7 @@ export function parseCoordinatePair(value){
  const parts=String(value??'').split(',');return parts.length===2?coordinatesOf({latitude:parts[0],longitude:parts[1]}):null;
 }
 export const coordinateText=coords=>coords.slice().reverse().join(',');
-export function orderedRoutePoints(plan){return [0,...plan.order,plan.end].map(i=>plan.points[i]);}
+export function orderedRoutePoints(plan){return [0,...plan.order,...(plan.end===null?[]:[plan.end])].map(i=>plan.points[i]);}
 // Provider limits are expressed as destinations per leg, including its final stop.
 // Conservatively cap mobile Google links at three intermediate waypoints.
 export function navigationSegments(provider,origin,destinations){
@@ -109,10 +109,11 @@ export function distanceMiles(a,b){
  const h=Math.sin(dLat/2)**2+Math.cos(a[1]*rad)*Math.cos(b[1]*rad)*Math.sin(dLon/2)**2;
  return 3958.7613*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
 }
+export function fmFrequency(r){const raw=String(r?.music_fm_mhz??'').trim(),n=Number(raw);return raw&&Number.isFinite(n)&&n>=87.5&&n<=108?n.toFixed(1):'';}
 export function filterDisplays(rows,{favorites=new Set(),visited=new Set(),fav=false,query='',filter='all',origin=null,radius='all',includeUnknownDistance=false}={}){
  const q=query.trim().toLowerCase();
  const distance=r=>coordinatesOf(r)&&origin?distanceMiles(origin,coordinatesOf(r)):Infinity;
- const result=rows.filter(r=>(!fav||favorites.has(keyOf(r)))&&(!q||[labelOf(r),addressOf(r)].join(' ').toLowerCase().includes(q))&&(filter==='all'||filter==='unvisited'&&!visited.has(keyOf(r))||filter==='free'&&r.admission==='free')&&(!origin||fav||radius==='all'||(includeUnknownDistance&&!coordinatesOf(r))||distance(r)<=Number(radius)));
+ const result=rows.filter(r=>(!fav||favorites.has(keyOf(r)))&&(!q||[labelOf(r),addressOf(r)].join(' ').toLowerCase().includes(q))&&(filter==='all'||filter==='unvisited'&&!visited.has(keyOf(r))||filter==='free'&&r.admission==='free'||filter==='fm'&&Boolean(fmFrequency(r)))&&(!origin||fav||radius==='all'||(includeUnknownDistance&&!coordinatesOf(r))||distance(r)<=Number(radius)));
  return origin?result.sort((a,b)=>distance(a)-distance(b)):result;
 }
 export function markerStatus({closed,selected,favorite,visited}){

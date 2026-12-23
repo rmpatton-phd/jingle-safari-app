@@ -11,10 +11,10 @@ export function createGuidePlayer({makeAudio=src=>new Audio(src),onChange=()=>{}
   if(a){a.onplaying=a.onended=a.onerror=null;try{a.pause();a.currentTime=0;}catch{}}
   emit('idle');
  }
- function play(index){
+ function play(index,volume=1){
   stop();
   try{
-   const a=makeAudio(clips[index%clips.length]);audio=a; a.preload='auto';
+   const a=makeAudio(clips[index%clips.length]);audio=a; a.preload='auto';try{a.volume=Math.min(1,Math.max(0,volume));}catch{}
    const fail=()=>{if(audio!==a)return;stop();emit('error','Audio could not play. Check your media volume or Bluetooth output, then try again.');};
    a.onplaying=()=>{if(audio!==a)return;clearTimeout(timer);timer=null;emit('playing');};
    a.onended=()=>{if(audio!==a)return;stop();emit('finished');};

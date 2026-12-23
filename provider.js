@@ -31,3 +31,16 @@ export async function roadDirections(points,token,fetcher=fetch){
  if(j.code!=='Ok'||!r||r.geometry?.type!=='LineString'||!Array.isArray(r.geometry.coordinates)||r.geometry.coordinates.length<2||!r.geometry.coordinates?.every(validCoords)||!validNumber(r.duration)||!validNumber(r.distance)||r.legs?.length!==points.length-1||!r.legs.every(l=>validNumber(l.duration)&&validNumber(l.distance)))throw Error('Road route unavailable or incomplete.');
  return {geometry:r.geometry,duration:r.duration,distance:r.distance,legs:r.legs.map(l=>({duration:l.duration,distance:l.distance}))};
 }
+
+// Search Box sessions are temporary. Never persist provider results or coordinates.
+export async function suggestAddress(query,session,token,fetcher=fetch){
+ const q=String(query).trim();if(q.length<3||!session) return [];
+ const j=await request('/search/searchbox/v1/suggest',{q,session_token:session,access_token:token,country:'US',language:'en',types:'address,poi',limit:'5'},fetcher);
+ return (j.suggestions||[]).filter(x=>typeof x.mapbox_id==='string'&&x.mapbox_id&&typeof x.name==='string').map(x=>({id:x.mapbox_id,label:x.full_address||[x.name,x.place_formatted].filter(Boolean).join(', ')}));
+}
+export async function retrieveAddress(id,session,token,fetcher=fetch){
+ if(!id||!session)throw Error('Choose an address suggestion.');
+ const j=await request('/search/searchbox/v1/retrieve/'+encodeURIComponent(id),{session_token:session,access_token:token},fetcher),f=j.features?.[0],p=f?.properties,coords=f?.geometry?.coordinates;
+ if(!validCoords(coords)||!p)throw Error('Address location unavailable. Try another match.');
+ return {coords,label:p.full_address||[p.name,p.place_formatted].filter(Boolean).join(', ')};
+}
