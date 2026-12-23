@@ -1,5 +1,27 @@
 // Mapbox GL JS is loaded only after explicit user action and consent.
 let loading, map, mapNode, mapKey, mode, markers=[], generation=0, exploration=null;
+export const lodgePoint=(coords,number)=>({coords,status:'lodge',label:'Jingle Lodge · Base Camp (Home)'+(number?' · '+({'S':'Start','E':'End','S/E':'Start and end'})[number]:''),...(number?{number}:{})});
+export function routeTerminals(p){
+ const loop=p.end===0||p.startBase&&p.endBase&&p.end!=null&&p.points[0].every((v,i)=>v===p.points[p.end][i]);
+ const start=p.startBase?lodgePoint(p.points[0],loop?'S/E':'S'):{coords:p.points[0],label:p.startLabel,number:loop?'S/E':'S'};
+ return [start,...(!loop&&p.end!=null?[p.endBase?lodgePoint(p.points[p.end],'E'):{coords:p.points[p.end],label:p.endLabel,number:'E'}]:[])];
+}
+// Lodge is a device-local overlay, never a display or a remote map-fitting target.
+export function fittingPoints(points,mode,remote=false){
+ if(mode!=='explore')return points;
+ const other=points.filter(p=>p.status!=='lodge');
+ if(!other.length)return points;
+ if(remote)return other;
+ // Include a nearby saved home, but do not zoom out to a distant home while traveling.
+ return points.filter(p=>p.status!=='lodge'||other.some(q=>Math.hypot((q.coords[0]-p.coords[0])*Math.cos(p.coords[1]*Math.PI/180),q.coords[1]-p.coords[1])<=0.5));
+}
+export function markerOffset(p,points){
+ const near=(a,b)=>Math.abs(a[0]-b[0])<0.00015&&Math.abs(a[1]-b[1])<0.00015;
+ if(p.status==='gps'&&points.some(q=>q.status==='lodge'&&near(p.coords,q.coords)))return [-25,0];
+ if(p.status==='lodge'&&points.some(q=>q.status==='gps'&&near(p.coords,q.coords)))return [25,0];
+ if(p.status==='lodge'&&points.some(q=>q.key&&near(p.coords,q.coords)))return [0,-25];
+ return [0,0];
+}
 const CLUSTER_SOURCE='safari-display-clusters';
 const cdn='https://api.mapbox.com/mapbox-gl-js/v3.25.0/';
 function loadSDK(){
@@ -13,19 +35,20 @@ function loadSDK(){
  return loading;
 }
 export function unmountInteractiveMap(){generation++;exploration=null;for(const marker of markers)marker.remove();markers=[];if(map)map.remove();map=null;mapNode=null;mapKey=null;mode=null;}
-function updateMarkers(sdk,m,points,onDisplay,vehicle){
+function updateMarkers(sdk,m,points,onDisplay,vehicle,lodge,onLodge){
  for(const marker of markers)marker.remove();markers=[];
  for(const p of points){
-  const el=document.createElement(p.key||p.cluster?'button':'div');if(p.key||p.cluster)el.type='button';
-  el.className='safari-map-pin'+(p.cluster?' cluster-marker':p.status==='gps'?' gps-marker':p.number?(!p.key?' terminal':''): ' bulb-marker '+p.status);
+  const el=document.createElement(p.key||p.cluster||p.status==='lodge'?'button':'div');if(p.key||p.cluster||p.status==='lodge')el.type='button';
+  el.className='safari-map-pin'+(p.cluster?' cluster-marker':p.status==='gps'?' gps-marker':p.status==='lodge'?' lodge-marker':p.number?(!p.key?' terminal':''): ' bulb-marker '+p.status);
   el.setAttribute('aria-label',p.label);el.title=p.label;
   if(p.cluster){el.textContent=p.count;el.addEventListener('click',e=>{e.stopPropagation();expandCluster(m,p)});}
   else if(p.status==='gps'){const img=document.createElement('img');img.src=vehicle;img.alt='';el.append(img);}
+  else if(p.status==='lodge'){const img=document.createElement('img');img.src=lodge;img.alt='';el.append(img);if(p.number){const tag=document.createElement('span');tag.className='lodge-terminal';tag.textContent=p.number;tag.setAttribute('aria-hidden','true');el.append(tag);}el.addEventListener('click',e=>{e.stopPropagation();onLodge?.()});}
   else if(p.number)el.textContent=p.number;
   else {const glass=document.createElement('span');glass.className='bulb-glass';glass.setAttribute('aria-hidden','true');const symbol=document.createElement('span');symbol.className='bulb-status';symbol.textContent=({favorite:'♥',visited:'✓',selected:'★',closed:'×',available:'•'})[p.status]||'•';glass.append(symbol);el.append(glass);}
   if(p.fm&&!p.number){const badge=document.createElement('span');badge.className='fm-marker';badge.textContent='FM';badge.setAttribute('aria-hidden','true');el.append(badge);}
   if(p.key)el.addEventListener('click',e=>{e.stopPropagation();onDisplay(p.key)});
-  markers.push(new sdk.Marker({element:el}).setLngLat(p.coords).addTo(m));if(p.key||p.cluster){el.setAttribute('role','button');}else if(p.status==='gps'){el.setAttribute('role','img');}
+  markers.push(new sdk.Marker({element:el,offset:markerOffset(p,points)}).setLngLat(p.coords).addTo(m));if(p.key||p.cluster){el.setAttribute('role','button');}else if(p.status==='gps'){el.setAttribute('role','img');}
  }
 }
 // Keep the existing HTML pins while letting Mapbox's GeoJSON worker cluster only
@@ -60,16 +83,16 @@ function syncClusters(sdk,m){
  if(!e||m!==map||!e.ready||!m.isSourceLoaded(CLUSTER_SOURCE))return;
  const visible=visibleClusterPoints(m.querySourceFeatures(CLUSTER_SOURCE),e.points,e.revision);
  const signature=JSON.stringify(visible);
- if(signature!==e.signature){e.signature=signature;updateMarkers(sdk,m,visible,e.onDisplay,e.vehicle);}
+ if(signature!==e.signature){e.signature=signature;updateMarkers(sdk,m,visible,e.onDisplay,e.vehicle,e.lodge,e.onLodge);}
 }
-function setExplorePoints(sdk,m,points,onDisplay,vehicle){
+function setExplorePoints(sdk,m,points,onDisplay,vehicle,lodge,onLodge){
  // Older/mock SDKs without GeoJSON source support gracefully keep individual pins.
  if(typeof m.getSource!=='function'||typeof m.querySourceFeatures!=='function'||typeof m.isSourceLoaded!=='function'){
-  updateMarkers(sdk,m,points,onDisplay,vehicle);return;
+  updateMarkers(sdk,m,points,onDisplay,vehicle,lodge,onLodge);return;
  }
  if(!exploration){
-  const e=exploration={points,onDisplay,vehicle,revision:1,ready:false,signature:''};
-  updateMarkers(sdk,m,points.filter(p=>!p.key),onDisplay,vehicle);
+  const e=exploration={points,onDisplay,vehicle,lodge,onLodge,revision:1,ready:false,signature:''};
+  updateMarkers(sdk,m,points.filter(p=>!p.key),onDisplay,vehicle,lodge,onLodge);
   m.on('load',()=>{
    if(m!==map||exploration!==e)return;
    try{
@@ -77,37 +100,38 @@ function setExplorePoints(sdk,m,points,onDisplay,vehicle){
     // A transparent layer keeps the source tiles active. Only accessible HTML pins are visible.
     m.addLayer({id:CLUSTER_SOURCE,source:CLUSTER_SOURCE,type:'circle',paint:{'circle-radius':1,'circle-opacity':0}});
     e.ready=true;syncClusters(sdk,m);
-   }catch{e.failed=true;updateMarkers(sdk,m,e.points,e.onDisplay,e.vehicle);}
+   }catch{e.failed=true;updateMarkers(sdk,m,e.points,e.onDisplay,e.vehicle,e.lodge,e.onLodge);}
   });
   m.on('render',()=>syncClusters(sdk,m));
   m.on('moveend',()=>syncClusters(sdk,m));
  }else{
-  const e=exploration;e.points=points;e.onDisplay=onDisplay;e.vehicle=vehicle;e.revision++;e.signature='';
-  if(e.failed){updateMarkers(sdk,m,points,onDisplay,vehicle);return;}
-  updateMarkers(sdk,m,points.filter(p=>!p.key),onDisplay,vehicle);
+  const e=exploration;e.points=points;e.onDisplay=onDisplay;e.vehicle=vehicle;e.lodge=lodge;e.onLodge=onLodge;e.revision++;e.signature='';
+  if(e.failed){updateMarkers(sdk,m,points,onDisplay,vehicle,lodge,onLodge);return;}
+  updateMarkers(sdk,m,points.filter(p=>!p.key),onDisplay,vehicle,lodge,onLodge);
   if(e.ready)m.getSource(CLUSTER_SOURCE).setData(clusterData(points,e.revision));
  }
 }
-function setMapPoints(sdk,m,points,onDisplay,vehicle,mode){
- if(mode==='explore')setExplorePoints(sdk,m,points,onDisplay,vehicle);
- else updateMarkers(sdk,m,points,onDisplay,vehicle);
+function setMapPoints(sdk,m,points,onDisplay,vehicle,lodge,onLodge,mode){
+ if(mode==='explore')setExplorePoints(sdk,m,points,onDisplay,vehicle,lodge,onLodge);
+ else updateMarkers(sdk,m,points,onDisplay,vehicle,lodge,onLodge);
 }
-export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null,{mode:nextMode='review',recenter=false,remote=false,vehicle=''}={}){
+export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null,{mode:nextMode='review',recenter=false,remote=false,vehicle='',lodge='',onLodge=()=>{}}={}){
  const key=JSON.stringify([points,geometry]);
  if(map&&oldNode===mapNode&&mode===nextMode&&(nextMode==='explore'||mapKey===key)){
   container.replaceWith(mapNode);map.resize();
-  if(mapKey!==key){const hadGPS=markers.some(x=>x.getElement?.().classList.contains('gps-marker'));setMapPoints(window.mapboxgl,map,points,onDisplay,vehicle,nextMode);mapKey=key;if(!hadGPS&&points.some(p=>p.status==='gps')&&!recenter){const bounds=new window.mapboxgl.LngLatBounds();points.forEach(p=>bounds.extend(p.coords));map.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});}}
-  if(recenter){if(remote&&points.length){const bounds=new window.mapboxgl.LngLatBounds();points.forEach(p=>bounds.extend(p.coords));if(points.length>1)map.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});else map.easeTo({center:points[0].coords,zoom:12,duration:0});}else{const gps=points.find(p=>p.status==='gps');if(gps)map.easeTo({center:gps.coords,zoom:Math.max(12,map.getZoom()),duration:0});}}
+  if(mapKey!==key){const hadGPS=markers.some(x=>x.getElement?.().classList.contains('gps-marker'));setMapPoints(window.mapboxgl,map,points,onDisplay,vehicle,lodge,onLodge,nextMode);mapKey=key;if(!hadGPS&&points.some(p=>p.status==='gps')&&!recenter){const bounds=new window.mapboxgl.LngLatBounds();fittingPoints(points,nextMode,remote).forEach(p=>bounds.extend(p.coords));map.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});}}
+  if(recenter){if(remote&&points.length){const fit=fittingPoints(points,nextMode,remote);const bounds=new window.mapboxgl.LngLatBounds();fittingPoints(points,nextMode,remote).forEach(p=>bounds.extend(p.coords));if(fit.length>1)map.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});else map.easeTo({center:fit[0].coords,zoom:12,duration:0});}else{const gps=points.find(p=>p.status==='gps');if(gps)map.easeTo({center:gps.coords,zoom:Math.max(12,map.getZoom()),duration:0});}}
   return;
  }
  unmountInteractiveMap();if(!points?.length)return;const rev=generation;
  const sdk=await loadSDK();if(rev!==generation||!container.isConnected)return;
  if(!sdk?.supported())throw Error('Interactive maps not supported');
- const m=new sdk.Map({container,accessToken:token,style:'mapbox://styles/mapbox/streets-v12',center:points[0].coords,zoom:12,attributionControl:true,cooperativeGestures:true});
+ const fit=fittingPoints(points,nextMode,remote);
+ const m=new sdk.Map({container,accessToken:token,style:'mapbox://styles/mapbox/streets-v12',center:fit[0].coords,zoom:12,attributionControl:true,cooperativeGestures:true});
  map=m;mapNode=container;mapKey=key;mode=nextMode;
  m.addControl(new sdk.NavigationControl({showCompass:false}),'top-right');
- const bounds=new sdk.LngLatBounds();for(const p of points)bounds.extend(p.coords);
- setMapPoints(sdk,m,points,onDisplay,vehicle,nextMode);
+ const bounds=new sdk.LngLatBounds();for(const p of fit)bounds.extend(p.coords);
+ setMapPoints(sdk,m,points,onDisplay,vehicle,lodge,onLodge,nextMode);
  if(geometry){
   for(const c of geometry.coordinates)bounds.extend(c);
   m.on('load',()=>{if(m!==map)return;try{
@@ -116,6 +140,6 @@ export async function mountInteractiveMap(container,points,token,oldNode,onDispl
    m.addLayer({id:'safari-road-route',type:'line',source:'safari-road',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#276fc0','line-width':5}});
   }catch{const err=document.getElementById('maperror');if(err){err.textContent='Route line unavailable. Use the ordered stops below.';err.hidden=false;}}});
  }
- if(points.length>1)m.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});
+ if(fit.length>1)m.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});
  m.on('error',()=>{if(m===map){const err=document.getElementById('maperror');if(err)err.hidden=false;}});
 }

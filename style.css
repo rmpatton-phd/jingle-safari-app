@@ -151,3 +151,16 @@ dialog .safari-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 /* Trip timestamps remain readable at narrow widths; estimated route stats stay separate. */
 .trip-date,.trip-time,.trip-elapsed{margin:5px 0;overflow-wrap:anywhere}
 .trip-time{font-weight:600;color:var(--dark);font-variant-numeric:tabular-nums}
+
+/* v0.1.24: approved B4 header uses a separate sign, original Cruiser and live garland. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.brand{gap:7px;min-height:0;max-width:620px;margin:auto}
+.brand #brand-vehicle{width:25%;max-width:142px;flex:none}
+.brand .brand-title{width:58%;min-width:0;flex:none;margin:0;font-size:0;line-height:0}
+.brand .brand-sign{display:block;width:100%;max-width:none;height:auto;aspect-ratio:660/228;filter:none;mask-image:linear-gradient(to right,transparent,#000 2.5%,#000 97.5%,transparent),linear-gradient(to bottom,transparent,#000 5%,#000 95%,transparent);mask-composite:intersect}
+.legend-art{width:25px;height:21px;object-fit:contain;flex:none}
+.lodge-marker{width:56px;height:48px;display:grid;place-items:center;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible;z-index:2;filter:drop-shadow(0 1px 2px #163f2a80)}
+.lodge-marker img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.lodge-marker:focus-visible{outline:3px solid #ab7207;outline-offset:2px}
+.lodge-terminal{position:absolute;bottom:-13px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;color:#073c2b;background:#fffdf4;border-radius:3px;padding:0 3px;line-height:1.2;white-space:nowrap}
+.lodge-details{display:flex;align-items:center;gap:12px}.lodge-details img{width:min(34%,128px);height:auto;flex:none}.lodge-details p{overflow-wrap:anywhere;min-width:0}
