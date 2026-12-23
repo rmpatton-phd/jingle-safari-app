@@ -114,3 +114,10 @@ main{overflow-wrap:anywhere}
 .titlebar:has([data-act="plan"])>h2,.titlebar:has([data-act="reset"])>h2{flex:1 1 180px}
 .titlebar:has([data-act="plan"])>.action-button,.titlebar:has([data-act="reset"])>.action-button{max-width:100%;margin-left:auto}
 @media(max-width:360px){.titlebar>.action-button{padding-inline:10px}}
+
+/* v0.1.20: compact, accessible inline location feedback. */
+.planner-gps{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:4px 0 8px;min-width:0}
+.planner-gps small{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.planner-gps .gps-success{color:#176840;font-weight:600}
+.planner-gps .gps-failure{color:#795018}
+.planner-gps button{min-height:44px;flex:0 0 auto}
