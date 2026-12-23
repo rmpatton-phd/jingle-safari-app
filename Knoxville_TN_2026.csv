@@ -1,4 +1,4 @@
 display_id,name,address,city,state,zip,display_type,admission,music_fm_mhz,hours_local,start_date,end_date,test_window_status,source_type,source_url,source_date,secondary_source_url,notes,checked_on,season,latitude,longitude,coordinate_source
 KNX-001,Johnson Family Christmas Light Display,4901 Fragrant Cloud Lane,Knoxville,TN,,,unknown,91.5,,,,recheck_end_date,user supplied,,2026-12-20,,,,2026-27,36.05062,-83.88724,Mapbox permanent geocoding; owner-reviewed
-KNX-002,Christmas on Conner,3008 Conner Drive,Knoxville,TN,,,unknown,,,,,recheck_end_date,user supplied,,2026-12-20,,,,2026-27,36.03258,-83.92518,Mapbox permanent geocoding; owner-reviewed
-KNX-003,,6700 Timber Run Lane,Knoxville,TN,,,unknown,,,,,recheck_end_date,user supplied,,2026-12-20,,,,2026-27,36.03884,-83.96898,Mapbox permanent geocoding; owner-reviewed
+KNX-002,Christmas on Conner,3008 Conner Drive,Knoxville,TN,,,unknown,89.5,,,,recheck_end_date,user supplied,,2026-12-20,,,,2026-27,36.03258,-83.92518,Mapbox permanent geocoding; owner-reviewed
+KNX-003,,6700 Timber Run Lane,Knoxville,TN,,,unknown,87.9,,,,recheck_end_date,user supplied,,2026-12-20,,,,2026-27,36.03884,-83.96898,Mapbox permanent geocoding; owner-reviewed
