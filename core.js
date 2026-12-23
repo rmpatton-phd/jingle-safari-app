@@ -110,10 +110,13 @@ export function distanceMiles(a,b){
  return 3958.7613*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
 }
 export function fmFrequency(r){const raw=String(r?.music_fm_mhz??'').trim(),n=Number(raw);return raw&&Number.isFinite(n)&&n>=87.5&&n<=108?n.toFixed(1):'';}
-export function filterDisplays(rows,{favorites=new Set(),visited=new Set(),fav=false,query='',filter='all',origin=null,radius='all',includeUnknownDistance=false}={}){
+export const displayFilters=Object.freeze([['all','All Displays'],['fm','Displays with FM Radio'],['home','Individual Homes'],['neighborhood','Neighborhood Displays'],['favorite','Favorite Displays'],['must','Must-See Displays'],['unvisited','Unvisited Displays'],['visited','Visited Displays']]);
+export function filterDisplays(rows,{favorites=new Set(),visited=new Set(),must=new Set(),fav=false,query='',filter='all',origin=null,radius='all',includeUnknownDistance=false}={}){
  const q=query.trim().toLowerCase();
  const distance=r=>coordinatesOf(r)&&origin?distanceMiles(origin,coordinatesOf(r)):Infinity;
- const result=rows.filter(r=>(!fav||favorites.has(keyOf(r)))&&(!q||[labelOf(r),addressOf(r)].join(' ').toLowerCase().includes(q))&&(filter==='all'||filter==='unvisited'&&!visited.has(keyOf(r))||filter==='free'&&r.admission==='free'||filter==='fm'&&Boolean(fmFrequency(r)))&&(!origin||fav||radius==='all'||(includeUnknownDistance&&!coordinatesOf(r))||distance(r)<=Number(radius)));
+ const matches=r=>{const k=keyOf(r),type=String(r.display_type||'').trim().toLowerCase();
+  return ({all:()=>true,fm:()=>!!fmFrequency(r),home:()=>type==='residential'||(!type&&['KNX-001','KNX-002','KNX-003'].includes(r.display_id)),neighborhood:()=>type==='neighborhood',favorite:()=>favorites.has(k),must:()=>must.has(k),unvisited:()=>!visited.has(k),visited:()=>visited.has(k),free:()=>r.admission==='free'}[filter]||(()=>false))();};
+ const result=rows.filter(r=>(!fav||favorites.has(keyOf(r)))&&(!q||[labelOf(r),addressOf(r)].join(' ').toLowerCase().includes(q))&&matches(r)&&(!origin||fav||radius==='all'||(includeUnknownDistance&&!coordinatesOf(r))||distance(r)<=Number(radius)));
  return origin?result.sort((a,b)=>distance(a)-distance(b)):result;
 }
 export function markerStatus({closed,selected,favorite,visited}){
