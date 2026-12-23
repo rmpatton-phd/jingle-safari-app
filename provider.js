@@ -33,9 +33,9 @@ export async function roadDirections(points,token,fetcher=fetch){
 }
 
 // Search Box sessions are temporary. Never persist provider results or coordinates.
-export async function suggestAddress(query,session,token,fetcher=fetch){
+export async function suggestAddress(query,session,token,fetcher=fetch,{addressesOnly=false}={}){
  const q=String(query).trim();if(q.length<3||!session) return [];
- const j=await request('/search/searchbox/v1/suggest',{q,session_token:session,access_token:token,country:'US',language:'en',types:'address,poi',limit:'5'},fetcher);
+ const j=await request('/search/searchbox/v1/suggest',{q,session_token:session,access_token:token,country:'US',language:'en',types:addressesOnly?'address':'address,poi',limit:'5'},fetcher);
  return (j.suggestions||[]).filter(x=>typeof x.mapbox_id==='string'&&x.mapbox_id&&typeof x.name==='string').map(x=>({id:x.mapbox_id,label:x.full_address||[x.name,x.place_formatted].filter(Boolean).join(', ')}));
 }
 export async function retrieveAddress(id,session,token,fetcher=fetch){
@@ -45,11 +45,11 @@ export async function retrieveAddress(id,session,token,fetcher=fetch){
  return {coords,label:p.full_address||[p.name,p.place_formatted].filter(Boolean).join(', ')};
 }
 
-// Paid permanent lookup only after an explicit Save Base Camp action.
+// Paid permanent lookup only after an explicit selection of a Base Camp address.
 export async function permanentAddress(address,token,fetcher=fetch){
  const q=String(address).trim();if(q.length<8)throw Error('Enter the complete street address, city and state.');
  const j=await request('/search/geocode/v6/forward',{q,access_token:token,permanent:'true',autocomplete:'false',country:'US',types:'address',limit:'3'},fetcher);
  const match=f=>{const p=f?.properties,m=p?.match_code,c=p?.coordinates;return p?.feature_type==='address'&&validCoords(f.geometry?.coordinates)&&['exact','high'].includes(m?.confidence)&&m?.address_number==='matched'&&m?.street==='matched'&&['matched','inferred'].includes(m?.region)&&['matched','inferred'].includes(m?.place)&&['rooftop','parcel','point'].includes(c?.accuracy);};
  const found=(j.features||[]).filter(match);if(found.length!==1)throw Error('No unique precise address match. Check the house number, street, city and state.');
- return {label:found[0].properties.full_address||found[0].properties.name,coords:found[0].geometry.coordinates};
+ const p=found[0].properties,label=p.full_address||[p.name,p.place_formatted].filter(Boolean).join(', ');if(!label)throw Error('Address unavailable.');return {label,coords:found[0].geometry.coordinates};
 }

@@ -71,3 +71,14 @@ main:has(.primary-dock){padding-bottom:calc(var(--nav-height) + var(--dock-heigh
 .fm-card small{font-size:clamp(13px,3.5vw,18px)}
 .fm-card strong{font-size:clamp(32px,12vw,64px);line-height:1.13;overflow-wrap:anywhere}
 .fm-marker{top:-5px;left:calc(50% + 12px);right:auto;background:#f6d77c;color:#103d2b;border:1.5px solid #174c36;border-radius:8px;font-size:13px;font-weight:800;padding:3px 5px;line-height:1.15;box-shadow:0 1px 3px #0005;pointer-events:auto;z-index:3;white-space:nowrap}
+
+/* v0.1.17 clear Safari stop choices. */
+.stop-mode{padding:12px;border:1px solid #b9c6b7;border-radius:12px;align-items:center}
+.stop-mode:has(input:checked){background:#e5f3df;border-color:#21764b}
+.stop-mode input{accent-color:#08733e;width:20px;height:20px;flex:none}
+.stop-mode small{display:block;margin-top:3px;font-weight:400}
+.must-selected{color:#2868aa;background:#e4eef9}
+#plan-sort{max-width:65%;min-width:0}
+
+/* Keep focused/scroll-target controls clear of fixed navigation and action bars. */
+html{scroll-padding-bottom:calc(var(--nav-height) + var(--dock-height) + 20px)}
