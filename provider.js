@@ -33,9 +33,9 @@ export async function roadDirections(points,token,fetcher=fetch){
 }
 
 // Search Box sessions are temporary. Never persist provider results or coordinates.
-export async function suggestAddress(query,session,token,fetcher=fetch,{addressesOnly=false}={}){
+export async function suggestAddress(query,session,token,fetcher=fetch,{addressesOnly=false,places=false}={}){
  const q=String(query).trim();if(q.length<3||!session) return [];
- const j=await request('/search/searchbox/v1/suggest',{q,session_token:session,access_token:token,country:'US',language:'en',types:addressesOnly?'address':'address,poi',limit:'5'},fetcher);
+ const j=await request('/search/searchbox/v1/suggest',{q,session_token:session,access_token:token,country:'US',language:'en',types:addressesOnly?'address':places?'address,poi,place,postcode,locality':'address,poi',limit:'5'},fetcher);
  return (j.suggestions||[]).filter(x=>typeof x.mapbox_id==='string'&&x.mapbox_id&&typeof x.name==='string').map(x=>({id:x.mapbox_id,label:x.full_address||[x.name,x.place_formatted].filter(Boolean).join(', ')}));
 }
 export async function retrieveAddress(id,session,token,fetcher=fetch){
@@ -53,3 +53,4 @@ export async function permanentAddress(address,token,fetcher=fetch){
  const found=(j.features||[]).filter(match);if(found.length!==1)throw Error('No unique precise address match. Check the house number, street, city and state.');
  const p=found[0].properties,label=p.full_address||[p.name,p.place_formatted].filter(Boolean).join(', ');if(!label)throw Error('Address unavailable.');return {label,coords:found[0].geometry.coordinates};
 }
+

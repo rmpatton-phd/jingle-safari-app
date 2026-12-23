@@ -105,3 +105,12 @@ main{overflow-wrap:anywhere}
 .fm-card strong{font-size:clamp(30px,11vw,64px)}
 @media(max-width:360px){.display>.row{flex-wrap:wrap}.display>.row>div:first-child{flex-basis:100%!important}.display .actions{margin-left:auto}.brand h1{white-space:normal}.row:has(#dwell){flex-wrap:wrap}}
 @media(max-height:450px) and (orientation:landscape){nav{padding-block:4px}nav button{min-height:44px;padding-block:3px}.primary-dock{padding-block:4px}}
+
+
+/* v0.1.19: consistent action controls, never link-styled buttons. */
+.action-button{min-height:44px;min-width:44px;font-weight:700;white-space:normal;line-height:1.2}
+.action-button.danger{border-color:#a01928;color:#a01928;margin-top:12px}
+.row:has([data-act="clear"]){flex-wrap:wrap}
+.titlebar:has([data-act="plan"])>h2,.titlebar:has([data-act="reset"])>h2{flex:1 1 180px}
+.titlebar:has([data-act="plan"])>.action-button,.titlebar:has([data-act="reset"])>.action-button{max-width:100%;margin-left:auto}
+@media(max-width:360px){.titlebar>.action-button{padding-inline:10px}}

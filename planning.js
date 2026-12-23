@@ -1,4 +1,4 @@
-import {keyOf,labelOf,coordinatesOf,distanceMiles} from './core.js?v=0.1.18';
+import {keyOf,labelOf,coordinatesOf,distanceMiles} from './core.js?v=0.1.19';
 export function sortPlanningRows(rows,origin,sort='nearest',must=new Set()){
  const distance=r=>origin&&coordinatesOf(r)?distanceMiles(origin,coordinatesOf(r)):null;
  const name=(a,b)=>labelOf(a).localeCompare(labelOf(b),undefined,{sensitivity:'base'})||keyOf(a).localeCompare(keyOf(b));
@@ -10,3 +10,4 @@ export function sortPlanningRows(rows,origin,sort='nearest',must=new Set()){
   return (sort==='farthest'?y-x:x-y)||name(a,b);
  });
 }
+

@@ -1,4 +1,4 @@
-import {keyOf,labelOf} from './core.js?v=0.1.18';
+import {keyOf,labelOf} from './core.js?v=0.1.19';
 const validCoords=c=>Array.isArray(c)&&c.length===2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90;
 export function readBaseCamp(record){
  return record?.version===1&&record.source==='mapbox-permanent'&&typeof record.address==='string'&&record.address.trim()&&validCoords(record.coords)?{version:1,source:record.source,address:record.address,coords:record.coords.slice()}:null;
@@ -11,3 +11,4 @@ export function makeSafariRecord({plan,id,date,regions=[],kind='saved',outcomes=
 export function readSafariHistory(records){return Array.isArray(records)?records.filter(r=>r?.version===1&&typeof r.id==='string'&&['saved','completed','ended'].includes(r.kind)&&typeof r.date==='string'&&Array.isArray(r.stops)&&r.stops.length&&r.stops.every(s=>typeof s.key==='string'&&typeof s.name==='string'&&['remaining','visited','skipped'].includes(s.status))&&Array.isArray(r.regions)&&r.preferences):[];}
 export function upsertSafari(records,record){return record?[record,...records.filter(r=>r.id!==record.id)].slice(0,100):records;}
 export function historyCounts(record){return {visited:record.stops.filter(s=>s.status==='visited').length,skipped:record.stops.filter(s=>s.status==='skipped').length,remaining:record.stops.filter(s=>s.status==='remaining').length};}
+
