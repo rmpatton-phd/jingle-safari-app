@@ -1,4 +1,4 @@
-import {keyOf,labelOf,availability} from './core.js?v=0.1.24';
+import {keyOf,labelOf,availability} from './core.js?v=0.1.25';
 const validCoords=c=>Array.isArray(c)&&c.length===2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90;
 export function readBaseCamp(record){
  return record?.version===1&&record.source==='mapbox-permanent'&&typeof record.address==='string'&&record.address.trim()&&validCoords(record.coords)?{version:1,source:record.source,address:record.address,coords:record.coords.slice()}:null;
@@ -24,6 +24,17 @@ export function historyTiming(record){
  const end=validTimestamp(record.endedAt)?record.endedAt:validTimestamp(record.recordedAt)?record.recordedAt:null;
  const start=validTimestamp(record.startedAt)&&end&&Date.parse(record.startedAt)<=Date.parse(end)?record.startedAt:null;
  return {start,end,startZone:validZone(record.startTimeZone),endZone:validZone(record.endTimeZone),elapsed:elapsedSeconds(start,end)};
+}
+// Saved plans use creation time; history uses actual trip end time.
+export function savedSafariTiming(record){
+ if(validTimestamp(record.createdAt))return {stamp:record.createdAt,zone:validZone(record.createdTimeZone),label:'Saved'};
+ if(validTimestamp(record.updatedAt))return {stamp:record.updatedAt,zone:validZone(record.savedTimeZone),label:'Last updated'};
+ if(validTimestamp(record.recordedAt))return {stamp:record.recordedAt,zone:validZone(record.savedTimeZone),label:'Saved record ·'};
+ return {stamp:null,zone:null,label:null};
+}
+export function sortSavedSafaris(records){
+ const stamp=r=>{const t=savedSafariTiming(r).stamp;return t?Date.parse(t):-Infinity;};
+ return [...records].sort((a,b)=>{const x=stamp(a),y=stamp(b);return x===y?0:y>x?1:-1;});
 }
 export function sortTripHistory(records){return [...records].sort((a,b)=>{const stamp=r=>Date.parse(historyTiming(r).end||r.date)||0;return stamp(b)-stamp(a);});}
 export function formatTripStamp(value,zone,{date=false,seconds=false}={}){
