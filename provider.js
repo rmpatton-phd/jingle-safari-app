@@ -1,8 +1,8 @@
 const base='https://api.mapbox.com';
-async function request(path,params,fetcher=fetch){
-  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),25000);
+async function request(path,params,fetcher=fetch,signal){
+  const controller=new AbortController();const abort=()=>controller.abort();if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});const timeout=setTimeout(abort,25000);
   try{const response=await fetcher(base+path+'?'+new URLSearchParams(params),{signal:controller.signal,cache:'no-store'});if(!response.ok)throw Error('Mapbox request failed ('+response.status+'). Check token, allowed URLs, quotas and connectivity.');return await response.json();}
-  finally{clearTimeout(timeout);}
+  finally{clearTimeout(timeout);signal?.removeEventListener("abort",abort);}
 }
 const validCoords=c=>Array.isArray(c)&&c.length===2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90;
 export async function roadMatrix(points,token,fetcher=fetch){
@@ -54,3 +54,23 @@ export async function permanentAddress(address,token,fetcher=fetch){
  const p=found[0].properties,label=p.full_address||[p.name,p.place_formatted].filter(Boolean).join(', ');if(!label)throw Error('Address unavailable.');return {label,coords:found[0].geometry.coordinates};
 }
 
+
+// Navigation is opt-in, separate from the legacy geometry-only planning contract.
+// Plain text announcements are passed to the local speech engine; no SSML or remote TTS.
+export async function navigationDirections(points,token,fetcher=fetch,signal){
+ if(points.length<2||points.length>25||!points.every(validCoords))throw Error('Directions require 2–25 valid coordinates.');
+ const j=await request('/directions/v5/mapbox/driving/'+points.map(p=>p.join(',')).join(';'),{access_token:token,overview:'full',geometries:'geojson',steps:'true',banner_instructions:'true',voice_instructions:'true',voice_units:'imperial',language:'en'},fetcher,signal);
+ const r=j.routes?.[0],num=n=>Number.isFinite(n)&&n>=0,geo=(g,min=1)=>g?.type==='LineString'&&Array.isArray(g.coordinates)&&g.coordinates.length>=min&&g.coordinates.every(validCoords);
+ if(j.code!=='Ok'||!r||!geo(r.geometry,2)||!num(r.duration)||!num(r.distance)||r.legs?.length!==points.length-1)throw Error('Navigation route unavailable or incomplete.');
+ const legs=r.legs.map(l=>{
+  if(!num(l.distance)||!num(l.duration)||!Array.isArray(l.steps)||l.steps.length<2||l.steps.at(-1)?.maneuver?.type!=='arrive')throw Error('Navigation maneuvers unavailable.');
+  const steps=l.steps.map(s=>{
+   const m=s.maneuver;
+   if(!geo(s.geometry)||!num(s.distance)||!num(s.duration)||!m||!validCoords(m.location)||typeof m.instruction!=='string'||!m.instruction||typeof m.type!=='string'||s.distance>0&&s.geometry.coordinates.length<2)throw Error('Navigation maneuver incomplete.');
+   const voiceInstructions=Array.isArray(s.voiceInstructions)?s.voiceInstructions.filter(v=>num(v.distanceAlongGeometry)&&typeof v.announcement==='string'&&v.announcement.trim()).map(v=>({distanceAlongGeometry:v.distanceAlongGeometry,announcement:v.announcement.slice(0,500)})):[];
+   return {distance:s.distance,duration:s.duration,geometry:s.geometry,maneuver:{location:m.location,type:m.type,modifier:m.modifier,instruction:m.instruction.slice(0,500)},voiceInstructions};
+  });
+  return {distance:l.distance,duration:l.duration,steps};
+ });
+ return {geometry:r.geometry,distance:r.distance,duration:r.duration,legs};
+}

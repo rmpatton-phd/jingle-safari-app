@@ -143,3 +143,58 @@ export async function mountInteractiveMap(container,points,token,oldNode,onDispl
  if(fit.length>1)m.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});
  m.on('error',()=>{if(m===map){const err=document.getElementById('maperror');if(err)err.hidden=false;}});
 }
+
+// Navigation owns a stable map for the active session. GPS updates never rebuild maps.
+let navMap=null,navMapGeneration=0,navNode=null,navPending=null,navMarker=null,navFollow=true,navSnapshot=null,navReady=false,navRoute=null;
+const emptyRoute={type:'FeatureCollection',features:[]};
+export function unmountNavigationMap(){
+ navMapGeneration++;navMarker?.remove();navMap?.remove();navMap=null;navNode=null;navMarker=null;navPending=null;navReady=false;navSnapshot=null;navRoute=null;navFollow=true;
+}
+function navError(){const e=document.getElementById('navigation-map-error');if(e)e.hidden=false;}
+export function updateNavigationMap(snapshot,{recenter=false}={}){
+ navSnapshot=snapshot;if(recenter)navFollow=true;
+ if(!navMap||!navReady)return;
+ const m=navMap;
+ try{
+  if(snapshot.route!==navRoute){navRoute=snapshot.route;m.getSource('navigation-road').setData(navRoute?{type:'Feature',properties:{},geometry:navRoute.geometry}:emptyRoute);}
+  if(snapshot.fix){
+   navMarker.setLngLat(snapshot.fix.coords);
+   if(!navMarker.getElement().isConnected)navMarker.addTo(m);
+   navMarker.getElement().hidden=false;
+   if(navFollow){const opts={center:snapshot.fix.coords,zoom:16.5,duration:0};if(snapshot.fix.heading!==null)opts.bearing=snapshot.fix.heading;m.easeTo(opts);}
+  }else if(navMarker)navMarker.getElement().hidden=true;
+ }catch{navError();}
+}
+export async function mountNavigationMap(container,token,oldNode,vehicle,snapshot){
+ if(navNode&&oldNode===navNode&&(navMap||navPending)){
+  if(container!==navNode){container.replaceWith(navNode);navMap?.resize();}updateNavigationMap(snapshot);return;
+ }
+ unmountNavigationMap();navNode=container;navSnapshot=snapshot;const rev=navMapGeneration;
+ navPending=(async()=>{
+  try{
+   const sdk=await loadSDK();if(rev!==navMapGeneration||!navNode?.isConnected)return;
+   if(!sdk?.supported())throw Error('Interactive maps not supported');
+   const center=navSnapshot.fix?.coords||navSnapshot.route?.geometry.coordinates[0];
+   // Never display a fabricated GPS location.
+   if(!center){navPending=null;return;}
+   const m=new sdk.Map({container:navNode,accessToken:token,style:'mapbox://styles/mapbox/navigation-night-v1',center,zoom:16.5,attributionControl:true,cooperativeGestures:true});
+   navMap=m;
+   const el=document.createElement('div');el.className='safari-map-pin gps-marker navigation-vehicle';el.setAttribute('aria-label','Current location');const img=document.createElement('img');img.src=vehicle;img.alt='';el.append(img);
+   navMarker=new sdk.Marker({element:el});
+   m.on('dragstart',()=>{navFollow=false;});
+   m.on('rotatestart',e=>{if(e.originalEvent)navFollow=false;});
+   m.on('load',()=>{
+    if(rev!==navMapGeneration||navMap!==m)return;
+    try{
+     m.addSource('navigation-road',{type:'geojson',data:emptyRoute});
+     m.addLayer({id:'navigation-casing',type:'line',source:'navigation-road',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#0c2030','line-width':12}});
+     m.addLayer({id:'navigation-line',type:'line',source:'navigation-road',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#55b6ff','line-width':8}});
+     navReady=true;updateNavigationMap(navSnapshot);
+    }catch{navError();}
+   });
+   m.on('error',()=>{if(navMap===m)navError();});
+  }catch{if(rev===navMapGeneration)navError();}
+  finally{if(rev===navMapGeneration)navPending=null;}
+ })();
+ await navPending;
+}

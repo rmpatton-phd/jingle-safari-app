@@ -1,11 +1,13 @@
-import {sortPlanningRows,filterPlanningRows,prunePlanningSelection} from './planning.js?v=0.1.29';
-import {readBaseCamp,sameAddress,makeSafariRecord,readSafariHistory,upsertSafari,historyCounts,safariName,safariCities,duplicateSafari,deviceZone,historyTiming,sortTripHistory,savedSafariTiming,sortSavedSafaris,formatTripStamp,tripLocalDate,validTimestamp} from './history.js?v=0.1.29';
-import {getRegions,nearbyRegions,getRegionalDisplays} from './catalog.js?v=0.1.29';
-import {columns,coordinatesOf,parseCSV,serializeCSV,addressOf,labelOf,keyOf,hash,availability,optimize,routeTotal,navURL,coordinateText,orderedRoutePoints,navigationSegments,filterDisplays,displayFilters,markerStatus,distanceMiles,formatAccuracy,headerChaseColors,fmFrequency} from './core.js?v=0.1.29';
-import {roadMatrix,loadMapConfig,roadDirections,suggestAddress,retrieveAddress,permanentAddress} from './provider.js?v=0.1.29';
-import {mountInteractiveMap,unmountInteractiveMap,lodgePoint,routeTerminals} from './map.js?v=0.1.29';
-import {vehicle,lodge} from './brand.js?v=0.1.29';
-import {jokes,createGuidePlayer,activeGuide} from './guide-player.js?v=0.1.29';
+import {sortPlanningRows,filterPlanningRows,prunePlanningSelection} from './planning.js?v=0.1.30';
+import {readBaseCamp,sameAddress,makeSafariRecord,readSafariHistory,upsertSafari,historyCounts,safariName,safariCities,duplicateSafari,deviceZone,historyTiming,sortTripHistory,savedSafariTiming,sortSavedSafaris,formatTripStamp,tripLocalDate,validTimestamp} from './history.js?v=0.1.30';
+import {getRegions,nearbyRegions,getRegionalDisplays} from './catalog.js?v=0.1.30';
+import {columns,coordinatesOf,parseCSV,serializeCSV,addressOf,labelOf,keyOf,hash,availability,optimize,routeTotal,navURL,coordinateText,orderedRoutePoints,navigationSegments,filterDisplays,displayFilters,markerStatus,distanceMiles,formatAccuracy,headerChaseColors,fmFrequency} from './core.js?v=0.1.30';
+import {roadMatrix,loadMapConfig,roadDirections,suggestAddress,retrieveAddress,permanentAddress,navigationDirections} from './provider.js?v=0.1.30';
+import {mountInteractiveMap,unmountInteractiveMap,lodgePoint,routeTerminals,mountNavigationMap,unmountNavigationMap,updateNavigationMap} from './map.js?v=0.1.30';
+import {vehicle,lodge} from './brand.js?v=0.1.30';
+import {jokes,createGuidePlayer,activeGuide} from './guide-player.js?v=0.1.30';
+import {createNavigationSession,formatNavDistance,maneuverSymbol,remainingPoints} from './navigation.js?v=0.1.30';
+import {createNavigationVoice} from './navigation-voice.js?v=0.1.30';
 const $=id=>document.getElementById(id),main=$('main'),dialog=$('dialog'),body=$('dialogbody');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
@@ -14,9 +16,87 @@ const clock=m=>m>=60?Math.floor(m/60)+' hr'+(m%60?' '+m%60+' min':''):m+' min';
 function read(k,d){try{return JSON.parse(localStorage.getItem('jingle-v01-'+k))??d}catch{try{return JSON.parse(sessionStorage.getItem('jingle-v01-'+k))??d}catch{return d}}}
 function write(k,v){try{localStorage.setItem('jingle-v01-'+k,JSON.stringify(v));return true}catch{state.storageError=true;try{sessionStorage.setItem('jingle-v01-'+k,JSON.stringify(v))}catch{}return false}}
 const storedBase=readBaseCamp(read('baseCamp',null));
-const state={scope:null,scopeKind:'all',radius:'25',catalogMode:'auto',catalogStatus:'idle',regions:[],catalogNotice:'',catalogKey:'',catalogRev:0,regionChoice:'',customOrigin:null,customLabel:'',gpsStatus:'idle',gpsRequest:null,gpsAttempt:0,gpsErrorCode:0,gpsEpoch:0,plannerGPSPending:false,autoCandidates:true,recenter:false,tab:'explore',data:[],headers:columns.slice(),file:'',favorites:new Set(read('favorites',[])),visited:new Set(read('visited-'+today().slice(0,4),[])),must:new Set(),chosen:new Set(),stopMode:'additional',planFilter:'all',planSort:'nearest',modeExplicit:false,query:'',filter:'all',favQuery:'',favFilter:'all',favLocation:'all',favCatalog:new Map(),favStatus:'idle',favEpoch:0,favPlanChoice:null,favPlanRows:null,budget:90,dwell:3,date:today(),unknown:false,excludeVisited:true,freeOnly:false,startMode:'gps',start:'',endMode:'return',end:'',startResult:null,endResult:null,baseAddress:storedBase?.address||read('baseAddress',''),baseResult:storedBase?{label:storedBase.address,coords:storedBase.coords}:null,history:readSafariHistory(read('safariHistory',[])),historyId:null,safariName:'',historyFilter:'saved',launchPending:false,outcomes:[],endedEarly:false,guideVolume:Number(read('guideVolume',100)),gps:null,token:'',consent:read('mapsConsent',false),guide:read('guide',true),reduce:read('reduce',false),nav:read('nav','apple'),plan:null,index:0,done:0,skipped:0,notice:'',busy:false,revision:0,mapPoints:[],storageError:false};
+const state={scope:null,scopeKind:'all',radius:'25',catalogMode:'auto',catalogStatus:'idle',regions:[],catalogNotice:'',catalogKey:'',catalogRev:0,regionChoice:'',customOrigin:null,customLabel:'',gpsStatus:'idle',gpsRequest:null,gpsAttempt:0,gpsErrorCode:0,gpsEpoch:0,plannerGPSPending:false,autoCandidates:true,recenter:false,tab:'explore',data:[],headers:columns.slice(),file:'',favorites:new Set(read('favorites',[])),visited:new Set(read('visited-'+today().slice(0,4),[])),must:new Set(),chosen:new Set(),stopMode:'additional',planFilter:'all',planSort:'nearest',modeExplicit:false,query:'',filter:'all',favQuery:'',favFilter:'all',favLocation:'all',favCatalog:new Map(),favStatus:'idle',favEpoch:0,favPlanChoice:null,favPlanRows:null,budget:90,dwell:3,date:today(),unknown:false,excludeVisited:true,freeOnly:false,startMode:'gps',start:'',endMode:'return',end:'',startResult:null,endResult:null,baseAddress:storedBase?.address||read('baseAddress',''),baseResult:storedBase?{label:storedBase.address,coords:storedBase.coords}:null,history:readSafariHistory(read('safariHistory',[])),historyId:null,safariName:'',historyFilter:'saved',launchPending:false,outcomes:[],endedEarly:false,guideVolume:Number(read('guideVolume',100)),gps:null,token:'',consent:read('mapsConsent',false),guide:read('guide',true),reduce:read('reduce',false),nav:read('nav','integrated'),plan:null,index:0,done:0,skipped:0,notice:'',busy:false,revision:0,mapPoints:[],storageError:false};
 clearPlannerCatalog();
 const guidePlayer=createGuidePlayer({onChange:updateGuideControls});
+// Integrated navigation is session-only; no GPS trace, route or voice text is persisted.
+let integrated=null,navSnapshot={status:'locating'},navWatch=null,navTimer=null,navEpoch=0,navRequest=null,navWake=null,navKeepAwake=true,navSpeechError=false,navAutoPaused=false;
+const navVoice=createNavigationVoice({stopGuide:()=>guidePlayer.stop(),onError:()=>{navSpeechError=true;paintNavigation();}});
+navVoice.setMuted(read('navigationMuted',false));
+const navTargets=()=>{const p=state.plan;if(!p?.points)return [];return [...p.order.slice(state.index).map(i=>p.points[i]),...(p.end===null?[]:[p.points[p.end]])];};
+async function acquireWake(){
+ if(!integrated||!navKeepAwake||document.hidden||navWake||!navigator.wakeLock?.request)return;
+ const id=navEpoch;
+ try{const lock=await navigator.wakeLock.request('screen');if(!integrated||id!==navEpoch||document.hidden||!navKeepAwake){await lock.release();return;}navWake=lock;lock.addEventListener('release',()=>{if(navWake===lock)navWake=null;});}catch{}
+}
+function releaseWake(){const lock=navWake;navWake=null;try{void lock?.release().catch(()=>{});}catch{}}
+function stopWatch(){navEpoch++;if(navWatch!==null){try{navigator.geolocation.clearWatch(navWatch);}catch{}navWatch=null;}if(navTimer!==null){clearInterval(navTimer);navTimer=null;}navRequest?.abort();navRequest=null;releaseWake();navVoice.cancel();}
+function stopIntegratedNavigation(){if(!integrated)return;stopWatch();integrated.stop();integrated=null;navSnapshot={status:'locating'};navAutoPaused=false;unmountNavigationMap();}
+function pauseIntegrated(auto=false){if(!integrated)return;navAutoPaused=auto;stopWatch();integrated.pause();guidePlayer.stop();}
+function watchIntegrated(){
+ if(!integrated||navWatch!==null||document.hidden)return;
+ const id=++navEpoch;
+ if(!navigator.geolocation?.watchPosition){integrated.gpsError();return;}
+ try{navWatch=navigator.geolocation.watchPosition(p=>{if(integrated&&id===navEpoch&&!document.hidden)integrated.receive(p);},()=>{if(integrated&&id===navEpoch)integrated.gpsError();},{enableHighAccuracy:true,maximumAge:0,timeout:12000});}
+ catch{integrated.gpsError();}
+ navTimer=setInterval(()=>integrated?.tick(),1000);void acquireWake();
+}
+function resumeIntegrated(){if(!integrated)return;navAutoPaused=false;integrated.resume();watchIntegrated();paintNavigation();}
+function retryIntegrated(){if(!integrated)return;if(navSnapshot.status==='paused'){resumeIntegrated();return;}if(navWatch===null||navSnapshot.status==='gps-lost'){stopWatch();integrated.pause();integrated.resume();watchIntegrated();}else integrated.retry();paintNavigation();}
+function advanceIntegrated(skip){guidePlayer.stop();navVoice.cancel();navRequest?.abort();integrated?.advance(navTargets(),{skip});if(navSnapshot.status==='complete')stopWatch();}
+function startIntegratedNavigation(){
+ stopIntegratedNavigation();navSpeechError=false;
+ const requestRoute=async points=>{if(state.index===0&&state.plan?.points&&distanceMiles(points[0],state.plan.points[0])>50)throw Error("You are far from the reviewed starting point. Start when you reach the Safari area or replan.");navRequest?.abort();const c=new AbortController();navRequest=c;try{return await navigationDirections(points,state.token,fetch,c.signal);}finally{if(navRequest===c)navRequest=null;}};
+ integrated=createNavigationSession({requestRoute,onChange:s=>{
+  const was=navSnapshot.status;navSnapshot=s;
+  if(!['driving','arrived'].includes(s.status))navVoice.cancel();
+  if(s.status==='arrived'&&was!=='arrived')guidePlayer.stop();
+  if(state.tab==='active'&&$('navigation-map')){if(!s.fix&&!s.route)updateNavigationMap(s);else{void mountNavigationMap($('navigation-map'),state.token,$('navigation-map'),vehicle,s);updateNavigationMap(s);}paintNavigation();}
+ },onSpeak:e=>{
+  if(document.hidden||!integrated)return;
+  const p=state.plan,r=p?.rows[p.order[state.index]],fm=r&&fmFrequency(r);
+  if(e.kind==='maneuver')navVoice.speak(e.text);
+  else if(e.kind==='fm'&&fm)navVoice.speak('Tune your radio to '+fm+' FM.',{priority:false});
+  else if(e.kind==='arrival')navVoice.speak((r?'You are near '+labelOf(r)+'.':'You are near your final destination.')+(fm?' Tune your radio to '+fm+' FM.':''));
+ }});
+ integrated.setTargets(navTargets());
+ // A brief voice test within the Start My Safari gesture establishes audio availability.
+ if(!navVoice.muted)navVoice.speak('Safari navigation started.');
+ watchIntegrated();
+}
+window.addEventListener('pagehide',()=>{if(integrated&&navSnapshot.status!=='paused')pauseIntegrated(true);});
+window.addEventListener('pageshow',()=>{if(integrated&&navAutoPaused&&!document.hidden)resumeIntegrated();});
+document.addEventListener('visibilitychange',()=>{if(!integrated)return;if(document.hidden){if(navSnapshot.status!=='paused')pauseIntegrated(true);}else if(navAutoPaused)resumeIntegrated();});
+function pendingHandoff(provider){
+ const p=state.plan,targets=[...p.order.slice(state.index).map(i=>navTarget(p,i)),...(p.end===null?[]:[p.endNav])].filter(Boolean);
+ // No stale start address. Let external maps use actual device position.
+ return navigationSegments(provider,'',targets).map((seg,i,all)=>'<a class="btn outline full" data-nav-fallback href="'+esc(seg.url)+'" target="_blank" rel="noopener">Open '+(provider==='apple'?'Apple Maps':'Google Maps')+(all.length>1?' · segment '+(i+1):'')+'</a>').join('');
+}
+function navigationOptions(){
+ modal('<h2 class="dialogtitle">Navigation options</h2><p class="muted">Use controls only when parked or as a passenger. Road signs and traffic laws take priority. Directions may be inaccurate or unavailable. Jingle Safari cannot control your vehicle.</p><div class="stack">'+pendingHandoff('apple')+pendingHandoff('google')+btn(navKeepAwake?'Turn off keep screen awake':'Keep screen awake','nav-awake','outline full')+btn('Pause navigation','nav-pause','outline full')+'</div><p class="muted">Keep Jingle Safari visible. Use iPhone speaker or select Bluetooth in the car; FM and streaming may not play phone guidance. Voice and screen wake are device-dependent.</p>');
+}
+function navigationScreen(){
+ const p=state.plan,returning=state.index===p.order.length,r=returning?null:p.rows[p.order[state.index]];
+ return '<section class="navigation-screen" aria-label="Safari navigation"><div class="nav-header"><h2>Safari Navigation</h2><div class="nav-header-actions">'+btn('Options','nav-options','outline','aria-label="Navigation options"')+btn('End Safari','end','outline danger end-safari')+'</div></div><div class="nav-map-column"><div class="nav-instruction"><div class="nav-turn" id="nav-turn" aria-hidden="true">↑</div><div class="nav-copy"><strong id="nav-distance">—</strong><span id="nav-instruction" role="status">Finding your location…</span></div>'+btn('Voice on','nav-mute','nav-mute','id="nav-mute" aria-pressed="false"')+'</div><div class="nav-recovery" id="nav-recovery" hidden>'+btn('Retry directions','nav-retry','outline full','id="nav-retry" hidden')+btn('Resume navigation','nav-resume','primary full','id="nav-resume" hidden')+'</div><div class="nav-map-wrap"><div id="navigation-map" aria-label="Live Safari map"></div><p id="navigation-map-error" hidden>Map unavailable. Use visual directions or external navigation.</p>'+btn('Recenter','nav-recenter','nav-recenter','aria-label="Recenter navigation map"')+'<p id="nav-map-status" class="nav-map-status">Waiting for GPS</p></div></div><div class="nav-destination"><small id="nav-destination-label">'+(returning?'Final destination':'Display '+(state.index+1)+' of '+p.order.length)+'</small><h3>'+esc(returning?(p.end===null?'All displays complete':p.endLabel):labelOf(r))+'</h3><p>'+esc(returning?'':addressOf(r))+'</p>'+(!returning?fmCard(r):'')+(!returning&&r.display_type==='neighborhood'&&r.notes?'<p class="nav-approach">'+esc(r.notes)+'</p>':'')+'<div class="nav-metrics"><div><b id="nav-to-stop">—</b><small>To destination</small></div><div><b id="nav-eta">—</b><small>Est. arrival</small></div><div><b id="nav-remaining">—</b><small>Safari left</small></div></div><p class="nav-visit-count">'+state.done+' visited · '+state.skipped+' skipped</p><p id="nav-message" class="nav-message" role="status"></p></div><div id="nav-guide" hidden>'+guideCard()+'</div></section>'+dock('<div class="row">'+btn(returning?'Finish Safari':'Mark visited & continue',returning?'finish':'visit','primary full','id="nav-advance"')+(!returning?btn('Skip','skip','outline'):'')+'</div>');
+}
+function paintNavigation(){
+ if(!integrated||!$('nav-instruction'))return;
+ const s=navSnapshot,status=s.status,driving=status==='driving',arrived=status==='arrived',done=status==='complete',returning=state.index===state.plan.order.length;
+ const text={locating:'Finding your location…',routing:'Calculating directions…','gps-lost':'GPS unavailable — guidance paused','off-route':'Off route — checking position…',error:'Directions unavailable',paused:'Navigation paused',arrived:returning?'Near your final destination':'Near the display',complete:'Safari route complete'}[status]||s.maneuver?.instruction||'Continue on route';
+ const put=(id,value)=>{const el=$(id);if(el&&el.textContent!==value)el.textContent=value;};
+ put('nav-instruction',text);put('nav-turn',driving?maneuverSymbol(s.maneuver.type,s.maneuver.modifier):arrived||done?'✓':'—');put('nav-distance',driving?formatNavDistance(s.nextDistance):arrived?'Arrived nearby':'—');
+ put('nav-map-status',s.fix?(status==='routing'?'Calculating route':'GPS ±'+Math.round(s.fix.accuracy*3.28084)+' ft'):'Waiting for reliable GPS');
+ put('nav-to-stop',driving?formatNavDistance(s.remaining):arrived||done?'0 ft':'—');
+ put('nav-eta',driving?new Date(Date.now()+s.seconds*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):arrived?'Now':'—');
+ put('nav-remaining',driving?formatNavDistance(s.remainingSafari):arrived?'At stop':done?'0 ft':'—');
+ put('nav-message',(s.message?s.message+' ':'')+(driving&&s.remainingSeconds+Math.max(0,state.plan.order.length-state.index)*state.plan.dwell*60>state.plan.budget*60?'Remaining time may exceed your original time budget. ':'')+(arrived?'Confirm your visit when parked or as a passenger. ':status==='gps-lost'?'Check location permission or use external navigation. ':status==='paused'?'Resume when ready. ':done?'Finish your Safari when ready. ':'')+(navSpeechError?'Voice unavailable; use visual guidance.':''));
+ const mute=$('nav-mute');mute.textContent=navVoice.muted?'Voice off':'Voice on';mute.setAttribute('aria-pressed',String(navVoice.muted));
+ $('nav-retry').hidden=!['gps-lost','off-route','error'].includes(status);$('nav-resume').hidden=status!=='paused';$('nav-recovery').hidden=$('nav-retry').hidden&&$('nav-resume').hidden;
+ $('nav-guide').hidden=!arrived;
+ const advance=$('nav-advance');advance.textContent=returning?'Finish Safari':arrived?'Mark visited & continue':'Mark visited';advance.disabled=returning&&state.plan.end!==null&&!arrived&&!done&&status!=='paused';
+ updateGuideControls();
+}
+
 function guideMessage(){
  if(!state.guide)return 'Guide muted';
  return ({loading:'Loading audio…',playing:'Playing joke…',finished:'Joke finished',error:guidePlayer.error})[guidePlayer.status]||'';
@@ -308,8 +388,8 @@ const locationText=r=>{
 };
 const navTarget=(p,idx)=>p.points?.[idx]?p.points[idx].slice().reverse().join(','):coordinatesOf(p.rows[idx])?coordinateText(coordinatesOf(p.rows[idx])):addressOf(p.rows[idx]);
 function requestMapPermission(action,key=''){if(!state.token){notify('Automatic maps and routing are temporarily unavailable. You can use manual navigation.');return;}modal('<h2 class="dialogtitle">Enable maps &amp; routing?</h2><p>Mapbox receives address searches, supplied coordinates and route locations to calculate your Safari. GPS permission is separate. Map tiles may reveal the area you view. <a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Privacy</a></p>'+btn('Enable maps',action,'primary full',key?'data-key="'+key+'"':'')+'<p class="muted">Your choice is remembered on this device when storage is available. Change it any time in Settings.</p>');}
-function resetPlan(){guidePlayer.stop();state.revision++;state.plan=null;state.tripStartedAt=null;state.tripStartZone=null;state.index=0;state.mapPoints=[];}
-function go(tab){if(state.busy)return;if(state.tab==='plan'&&tab!=='plan'&&tab!=='review'){state.plannerEpoch++;}if(tab!=='active')guidePlayer.stop();state.tab=tab;state.notice='';if(tab==='favorites'&&state.favStatus!=='ready'&&state.favStatus!=='loading')void refreshFavorites();else render();window.scrollTo(0,0);if(tab==='plan')void refreshPlannerLocation();if(tab==='explore'){if(state.catalogMode==='auto'&&state.catalogStatus==='idle')void loadNearby({locate:!state.regionChoice,force:true});else maybeLocate();}}
+function resetPlan(){stopIntegratedNavigation();guidePlayer.stop();state.revision++;state.plan=null;state.tripStartedAt=null;state.tripStartZone=null;state.index=0;state.mapPoints=[];}
+function go(tab){if(state.busy)return;if(state.tab==='plan'&&tab!=='plan'&&tab!=='review'){state.plannerEpoch++;}if(tab!=='active'){stopIntegratedNavigation();guidePlayer.stop();}state.tab=tab;state.notice='';if(tab==='favorites'&&state.favStatus!=='ready'&&state.favStatus!=='loading')void refreshFavorites();else render();window.scrollTo(0,0);if(tab==='plan')void refreshPlannerLocation();if(tab==='explore'){if(state.catalogMode==='auto'&&state.catalogStatus==='idle')void loadNearby({locate:!state.regionChoice,force:true});else maybeLocate();}}
 function notify(s){state.notice=s;render()}
 function modal(html){body.innerHTML=html;if(!dialog.open)dialog.showModal();}
 dialog.addEventListener?.('close',()=>{if(dialog.open)return;clearTimeout(searchTimer);searchRev++;searchState=null;});
@@ -402,7 +482,7 @@ function recordSafari(kind){
  if(!rec)return;if(kind==='saved'){state.historyId=rec.id;state.safariName=safariName(rec);}state.history=upsertSafari(state.history,rec);write('safariHistory',state.history);
 }
 function beginSafari(){if(!state.plan||state.tab!=='review')return;state.index=0;state.done=0;state.skipped=0;state.outcomes=[];state.tripStartedAt=state.plan.preview?null:new Date().toISOString();state.tripStartZone=state.plan.preview?null:deviceZone();state.endedEarly=false;state.launchPending=false;state.tab='active';}
-function finishSafari(early){if(state.tab!=='active'||!state.plan)return;state.endedEarly=early;recordSafari(early?'ended':'completed');go('complete');}
+function finishSafari(early){if(state.tab!=='active'||!state.plan)return;stopIntegratedNavigation();state.endedEarly=early;recordSafari(early?'ended':'completed');go('complete');}
 async function resolveSavedRows(h,allowMissing=false){
  let loaded=null,rows=state.data;
  if(h.regions.length){
@@ -469,6 +549,7 @@ async function openSaved(h,action){
   if(starting){
    if(!p.road||planTotals(p).total>p.budget*60){state.notice='The driving route or time estimate has changed. Review it before starting; your saved itinerary is unchanged.';return;}
    if(!handoffSegments(p).length){state.notice='Navigation is unavailable. Review your Safari before starting.';return;}
+   if(useIntegrated(p)){state.notice='Review the updated itinerary, then start Jingle Safari Navigation when ready.';return;}
    beginSafari();state.launchPending=true;
   }else if(action==='edit'){state.scope=null;state.must.clear();state.stopMode='additional';state.modeExplicit=true;}
  }catch(e){state.notice='Error: '+e.message;}finally{setBusy(false);void refreshPlannerLocation();}
@@ -516,8 +597,9 @@ function routeStats(p){const t=planTotals(p);let distance=0;if(p.matrix){const p
 // Display-specific traffic guidance remains visible before external navigation.
 function approachNotice(p){const notes=p.order.map(i=>p.rows[i]).filter(r=>r?.display_type==='neighborhood'&&r.notes);return notes.length?'<div class="route-approach" aria-label="Neighborhood approach guidance">'+notes.map(r=>info(labelOf(r)+': '+r.notes,'warning')).join('')+'</div>':'';}
 function routeRows(p,editable=true){return p.order.map((idx,i)=>{const r=p.rows[idx],d=p.points?.[0]&&coordinatesOf(r)?distanceMiles(p.points[0],coordinatesOf(r)):null;const mandatory=state.must.has(keyOf(r));return '<div class="routeitem"><span class="number">'+(i+1)+'</span><div><b>'+esc(labelOf(r))+(mandatory?' ★':'')+'</b><small>'+esc(addressOf(r))+'</small>'+(stopWarnings(r)?'<small class="route-warning">'+esc(stopWarnings(r))+'</small>':'')+(fmFrequency(r)?'<small class="fm-inline">'+esc(fmFrequency(r))+' FM</small>':'')+((p.matrix||p.road)?'<small>'+esc(locationText(r))+(d!==null?' · '+d.toFixed(1)+' mi from start':'')+'</small>':'')+((p.matrix||p.road)?'<small>'+mins(p.road?.legs[i]?.duration??p.matrix?.[i===0?0:p.order[i-1]]?.[idx])+' drive</small>':'')+'</div>'+(editable?'<div class="actions">'+btn('↑','up','', 'data-i="'+i+'" aria-label="Move stop up" '+(i===0?'disabled':''))+btn('↓','down','','data-i="'+i+'" aria-label="Move stop down" '+(i===p.order.length-1?'disabled':''))+btn('×','remove','','data-i="'+i+'" aria-label="Remove stop" '+(mandatory||p.order.length<=1?'disabled':''))+'</div>':'')+'</div>'}).join('');}
-const providerName=()=>state.nav==='apple'?'Apple Maps':'Google Maps';
-function handoffSegments(p){return navigationSegments(state.nav,p.startNav,[...p.order.map(i=>navTarget(p,i)),...(p.end===null?[]:[p.endNav])].filter(Boolean));}
+const providerName=()=>state.nav==='apple'?'Apple Maps':state.nav==='google'?'Google Maps':'Jingle Safari Navigation (Beta)';
+const useIntegrated=p=>state.nav==='integrated'&&linked()&&!!p?.points&&!p.preview;
+function handoffSegments(p){return navigationSegments(state.nav==='integrated'?'apple':state.nav,p.startNav,[...p.order.map(i=>navTarget(p,i)),...(p.end===null?[]:[p.endNav])].filter(Boolean));}
 function handoffLink(segment,label,start=false){return '<a class="btn primary full" href="'+esc(segment.url)+'" target="_blank" rel="noopener" '+(start?'data-start-safari="true"':'')+'>'+esc(label)+'</a>';}
 async function updateRoad(p){
  p.road=null;p.roadError='';if(!p.points||!p.order.length)return;
@@ -529,9 +611,10 @@ function review(){
  return '<div class="titlebar"><h2>Review My Safari</h2>'+btn('<span aria-hidden="true">✎</span> Edit Plan','plan','secondary action-button')+'</div>'+(p.preview?info('Planning remotely · Save this Safari for later or preview without recording visits.','status'):'')+routeStats(p)+'<div class="panel"><label for="safari-name">Safari name</label><input id="safari-name" maxlength="100" placeholder="Name your Safari (optional)" value="'+esc(state.safariName)+'">'+btn(state.historyId?'Update Saved Safari':'Save Safari','save-safari','outline full',blocked?'disabled':'')+'</div>'+(p.points?(p.startBase||p.endBase?'<div class="map-legend" aria-label="Route map marker legend">'+lodgeLegend()+'<span>S = start · E = end</span></div>':'')+'<div class="map"><div id="interactive-map" class="interactive-map" aria-label="Safari destination map"></div><p id="maperror" hidden>Map unavailable. Use the list below.</p></div><p class="muted">'+(p.road?'Blue line: Mapbox driving route, including your return or final destination.':state.busy?'Calculating road route…':'Road route unavailable; only destination pins shown.')+'</p>':'')+
  (p.roadError?info(p.roadError+' You may retry the road preview or use the estimated matrix times.','warning')+btn('Retry road preview','retry-road','outline full'):'')+'<div class="panel"><h3>Ordered stops</h3><p class="muted">Start: '+esc(p.startLabel)+'<br>End: '+esc(p.endLabel)+'</p>'+routeRows(p)+'<p class="muted">Viewing '+p.dwell+' minutes at each display · '+esc(state.date)+'</p></div>'+
  (p.omitted?.length?'<div class="panel"><h3>Displays not included</h3>'+p.omitted.map(v=>info(v,'warning')).join('')+'<label class="check"><input id="omission-ack" type="checkbox" '+checked(p.omissionsAccepted)+'> Continue without these displays</label></div>':'')+
- (p.preview?dock(btn('Preview My Safari','start','primary full',blocked?'disabled':'')):'<div class="panel"><label for="nav">Navigation</label><select id="nav"><option value="apple">Apple Maps</option><option value="google" '+(state.nav==='google'?'selected':'')+'>Google Maps</option></select><p class="muted">Opens your ordered destinations in '+providerName()+'. The navigation app may choose different roads. '+(segments.length>1?'This Safari needs '+segments.length+' navigation segments due to provider limits. Open the next segment when parked.':'All destinations will be sent together.')+'</p></div>'+dock(approachNotice(p)+(blocked||!segments.length?btn('Start My Safari','start','primary full','disabled'):handoffLink(segments[0],'Start My Safari',true))));
+ (p.preview?dock(btn('Preview My Safari','start','primary full',blocked?'disabled':'')):'<div class="panel"><label for="nav">Navigation</label><select id="nav"><option value="integrated" '+(state.nav==='integrated'?'selected':'')+' '+(!p.points||!linked()?'disabled':'')+'>Jingle Safari Navigation (Beta)</option><option value="apple" '+(state.nav==='apple'||state.nav==='integrated'&&!useIntegrated(p)?'selected':'')+'>Apple Maps</option><option value="google" '+(state.nav==='google'?'selected':'')+'>Google Maps</option></select><p class="muted">'+(useIntegrated(p)?'Follow the route inside Jingle Safari. Keep the app visible; obey signs and traffic laws. Use controls only when parked or as a passenger.':'Opens your ordered destinations in '+(state.nav==='google'?'Google Maps':'Apple Maps')+'. The navigation app may choose different roads. '+(segments.length>1?'This Safari needs '+segments.length+' navigation segments due to provider limits. Open the next segment when parked.':'All destinations will be sent together.'))+'</p></div>'+dock(approachNotice(p)+(useIntegrated(p)?btn('Start My Safari','start-integrated','primary full',blocked?'disabled':''):blocked||!segments.length?btn('Start My Safari','start','primary full','disabled'):handoffLink(segments[0],'Start My Safari',true))));
 }
 function active(){
+ if(integrated&&state.plan&&!state.plan.preview)return navigationScreen();
  const p=state.plan;if(!p)return planScreen();const returning=state.index===p.order.length;const r=returning?null:p.rows[p.order[state.index]];const target=returning?p.endNav:navTarget(p,p.order[state.index]);
  return '<div class="titlebar"><h2>'+(p.preview?'Safari Preview':'Safari in Progress')+'</h2>'+btn(p.preview?'End Preview':'End Safari','end','outline danger end-safari')+'</div><div class="stats"><div><b>'+state.done+'</b><span>'+(p.preview?'Previewed':'Visited')+'</span></div><div><b>'+state.skipped+'</b><span>Skipped</span></div><div><b>'+Math.max(0,p.order.length-state.index)+'</b><span>Remaining</span></div></div><div class="panel"><small>'+(returning?'Final destination':'Stop '+(state.index+1)+' of '+p.order.length)+'</small><h3 style="font-size:23px">'+esc(returning?(p.end===null?'All stops complete':'End of Safari'):labelOf(r))+'</h3><p>'+esc(returning?(p.end===null?'Finish your Safari when ready.':p.endLabel):addressOf(r))+'</p>'+(!returning?fmCard(r):'')+(!p.preview?approachNotice(p):'')+(p.preview?info('Preview only · No external maps will open.','status'):handoffSegments(p).length?'<div class="stack">'+handoffSegments(p).map((seg,i)=>handoffLink(seg,handoffSegments(p).length===1?(state.launchPending?'Open Safari in ':'Reopen full Safari in ')+providerName():'Open navigation segment '+(i+1)+' of '+handoffSegments(p).length)).join('')+'</div>':info('Navigation destinations unavailable.','warning'))+'<p class="muted">'+(p.preview?'Explore the Safari interface without changing real visit history.':'Navigation continues in your maps app. Mark visits and use the guide only when parked or as a passenger.')+'</p></div>'+dock('<div class="row">'+btn(returning?'Finish Safari':p.preview?'Preview next stop':'Mark visited',returning?'finish':'visit','primary full')+(!returning?btn('Skip','skip','outline'):'')+'</div>')+
  guideCard()+'<div class="panel"><h3>Safari stops</h3>'+routeRows(p,false)+'</div>';
@@ -539,6 +622,7 @@ function active(){
 function complete(){return '<h2>'+(state.plan?.preview?(state.endedEarly?'Preview Ended':'Preview Complete!'):state.endedEarly?'Safari Ended':'Safari Complete!')+' ✨</h2><div class="panel empty"><h3>Making spirits bright!</h3><p>'+state.done+' display'+(state.done===1?'':'s')+(state.plan?.preview?' previewed · ':' visited · ')+state.skipped+' skipped.'+(state.endedEarly?' '+Math.max(0,(state.plan?.order.length||0)-state.index)+' remaining.':'')+'</p></div>'+(!state.plan?.preview?btn('View Safari History','history','outline full'):'')+dock(btn('Plan Another Safari','plan','primary full'))}
 function render(){
  state.plannerGPSDirty=false;
+ const oldNavMap=$('navigation-map');if(oldNavMap)oldNavMap.remove();
  const oldMap=$('interactive-map');if(oldMap)oldMap.remove();
  document.querySelectorAll('nav button').forEach(b=>{const a=b.dataset.tab===state.tab||b.dataset.tab==='plan'&&['review','active','complete','history'].includes(state.tab);a?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
  main.innerHTML=(state.notice?info(state.notice,state.notice.startsWith('Error:')?'error':'warning'):'')+(state.storageError?info('Device storage unavailable; mapping permission and saved preferences may not persist.','warning'):'')+
@@ -546,10 +630,11 @@ function render(){
  if(state.busy){main.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);main.setAttribute('aria-busy','true')}else main.removeAttribute('aria-busy');
  if(typeof document.documentElement?.style?.setProperty==='function'){const nav=document.querySelector('nav'),bar=main.querySelector?.('.primary-dock');if(nav?.offsetHeight)document.documentElement.style.setProperty('--nav-height',nav.offsetHeight+'px');if(bar?.offsetHeight)document.documentElement.style.setProperty('--dock-height',bar.offsetHeight+'px');}
  const container=$('interactive-map');if(container&&linked()){const p=state.plan;const points=state.tab==='review'&&p?.points?[...routeTerminals(p),...p.order.map((i,n)=>({coords:p.points[i],label:labelOf(p.rows[i]),number:String(n+1),key:keyOf(p.rows[i])}))]:explorationPoints(); state.recenter=Boolean(state.recenter&&state.tab==='explore'); mountInteractiveMap(container,points,state.token,oldMap,k=>{const r=byKey(k);if(r)details(r)},state.tab==='review'?p?.road?.geometry:null,{mode:state.tab,recenter:state.recenter,remote:Boolean(state.regionChoice),vehicle,lodge,onLodge:lodgeDetails}).catch(()=>{const error=$('maperror');if(error)error.hidden=false;});state.recenter=false;}else unmountInteractiveMap();
+ const navContainer=$('navigation-map');if(navContainer&&integrated){if(navSnapshot.fix||navSnapshot.route)void mountNavigationMap(navContainer,state.token,oldNavMap,vehicle,navSnapshot);paintNavigation();}else unmountNavigationMap();
 }
 function activeAudioSettings(){modal('<h2 class="dialogtitle">'+esc(activeGuide.name)+' · Safari Guide Audio</h2><p>Adjust audio without ending your Safari.</p><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label for="guide-volume">Guide volume</label><input id="guide-volume" type="range" min="0" max="100" step="5" value="'+state.guideVolume+'"><small>iPhone may use system media volume instead.</small><div class="stack">'+btn('Test Guide Audio','test-guide','outline full')+btn('Stop audio','stop-joke','outline full')+'</div><p id="guide-test-status" role="status" class="muted">'+esc(guideMessage())+'</p>');}
 function settings(){
- modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.1.29 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending address searches, display coordinates and start/end coordinates to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><h3>Base Camp (Home)</h3><p>'+esc(state.baseAddress||'Not set')+(state.baseResult?' · Saved coordinates':state.baseAddress?' · Select address':'')+'</p>'+btn('Set / change Base Camp','address','outline full','data-key="base" data-from="settings"')+(state.baseAddress?btn('Clear Base Camp','clear-base','outline danger full'):'')+'</div><div class="panel"><h3>'+esc(activeGuide.name)+' · Safari Guide Audio</h3><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label for="guide-volume">Guide volume</label><input id="guide-volume" type="range" min="0" max="100" step="5" value="'+state.guideVolume+'"><small>iPhone may use system media volume instead.</small>'+btn('Test Guide Audio','test-guide','outline full')+btn('Stop audio','stop-joke','outline full')+'<p id="guide-test-status" role="status" class="muted">'+esc(guideMessage())+'</p><small>For Tesla Bluetooth playback, select Bluetooth as the car audio source or choose iPhone speaker in Control Center while parked. FM and internal streaming may not play phone narration.</small></div><div class="panel"><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+'<div class="panel"><h3>Owner testing</h3>'+btn('Import private CSV','import','outline full')+btn('Reload nearby displays','reload-catalog','outline full')+'</div>'+(state.file?btn('Manage displays','manage','outline full'):'')+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Public regional catalogs load automatically. Private CSV imports override the catalog for this session only; export edits before reloading. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
+ modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.1.30 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending address searches, display coordinates, start/end coordinates and current GPS when requesting or rerouting navigation to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><h3>Base Camp (Home)</h3><p>'+esc(state.baseAddress||'Not set')+(state.baseResult?' · Saved coordinates':state.baseAddress?' · Select address':'')+'</p>'+btn('Set / change Base Camp','address','outline full','data-key="base" data-from="settings"')+(state.baseAddress?btn('Clear Base Camp','clear-base','outline danger full'):'')+'</div><div class="panel"><h3>'+esc(activeGuide.name)+' · Safari Guide Audio</h3><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label for="guide-volume">Guide volume</label><input id="guide-volume" type="range" min="0" max="100" step="5" value="'+state.guideVolume+'"><small>iPhone may use system media volume instead.</small>'+btn('Test Guide Audio','test-guide','outline full')+btn('Stop audio','stop-joke','outline full')+'<p id="guide-test-status" role="status" class="muted">'+esc(guideMessage())+'</p><small>For Tesla Bluetooth playback, select Bluetooth as the car audio source or choose iPhone speaker in Control Center while parked. FM and internal streaming may not play phone narration.</small></div><div class="panel"><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+'<div class="panel"><h3>Owner testing</h3>'+btn('Import private CSV','import','outline full')+btn('Reload nearby displays','reload-catalog','outline full')+'</div>'+(state.file?btn('Manage displays','manage','outline full'):'')+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Public regional catalogs load automatically. Private CSV imports override the catalog for this session only; export edits before reloading. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
 }
 async function loadNearby({locate=false,regionId='',force=false}={}){
  if(state.catalogMode!=='auto'||state.busy||state.tab!=='explore')return;
@@ -697,13 +782,14 @@ async function showMap(){
  if(state.busy)return;if(!linked())return requestMapPermission('allow-map');render();maybeLocate();
 }
 document.addEventListener('click',async e=>{
+ if(e.target.closest('[data-nav-fallback]')){pauseIntegrated();setTimeout(()=>{close();render();},0);return;}
  if(e.target.closest('a.btn.primary')&&state.tab==='active')state.launchPending=false;
- const startLink=e.target.closest('[data-start-safari]');if(startLink){if(state.busy){e.preventDefault();return;}beginSafari();setTimeout(()=>go('active'),0);return;}
+ const startLink=e.target.closest('[data-start-safari]');if(startLink){if(state.nav==='integrated'&&!useIntegrated(state.plan))state.nav='apple';if(state.busy){e.preventDefault();return;}beginSafari();setTimeout(()=>go('active'),0);return;}
  const tab=e.target.closest('[data-tab]');if(tab){if(state.busy)return;if(state.tab==='active'){if(!confirm('End this in-progress Safari before leaving?'))return;finishSafari(true);}return tab.dataset.tab==='plan'?(state.historyFilter='saved',go('history')):go(tab.dataset.tab)}
  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,k=b.dataset.key,r=byKey(k),i=Number(b.dataset.i);
  if(state.busy)return;
  switch(a){
- case 'settings':if(state.tab==='active'){activeAudioSettings();break;}settings();break;
+ case 'settings':if(state.tab==='active'){if(integrated)navigationOptions();else activeAudioSettings();break;}settings();break;
  case 'allow-address':state.consent=true;write('mapsConsent',true);close();addressDialog(k);break;
  case 'address':addressDialog(k,b.dataset.from==='settings');break;
  case 'pick-address':await pickAddress(i);break;
@@ -751,11 +837,19 @@ document.addEventListener('click',async e=>{
  case 'favorite-gps':state.gpsStatus='locating';render();try{await gps(true);}catch{}if(state.tab==='favorites')render();break;
  case 'save-safari':if(state.tab==='review'&&state.plan){recordSafari('saved');state.historyFilter='saved';notify(state.storageError?'Safari saved for this session; device storage is unavailable.':'Safari saved on this device.');}break;
  case 'start':beginSafari();go('active');break;
- case 'visit':{if(state.tab!=='active'||!state.plan)break;guidePlayer.stop();const row=state.plan.rows[state.plan.order[state.index]];if(row){if(!state.plan.preview){state.visited.add(keyOf(row));saveLocal();}state.outcomes[state.index]='visited';state.done++;state.index++;render()}break;}
- case 'skip':if(state.tab==='active'&&state.index<state.plan.order.length){guidePlayer.stop();state.outcomes[state.index]='skipped';state.skipped++;state.index++;render();}break;
+ case 'start-integrated':if(state.tab==='review'&&useIntegrated(state.plan)){beginSafari();startIntegratedNavigation();go('active');}break;
+ case 'nav-retry':retryIntegrated();break;
+ case 'nav-resume':resumeIntegrated();break;
+ case 'nav-recenter':updateNavigationMap(navSnapshot,{recenter:true});break;
+ case 'nav-mute':navVoice.setMuted(!navVoice.muted);write('navigationMuted',navVoice.muted);paintNavigation();break;
+ case 'nav-options':navigationOptions();break;
+ case 'nav-pause':pauseIntegrated();close();render();break;
+ case 'nav-awake':navKeepAwake=!navKeepAwake;if(navKeepAwake)void acquireWake();else releaseWake();navigationOptions();break;
+ case 'visit':{if(state.tab!=='active'||!state.plan)break;if(integrated&&navSnapshot.status!=='arrived'&&!confirm('Confirm you have visited this display before continuing.'))break;guidePlayer.stop();const row=state.plan.rows[state.plan.order[state.index]];if(row){if(!state.plan.preview){state.visited.add(keyOf(row));saveLocal();}state.outcomes[state.index]='visited';state.done++;state.index++;if(integrated)advanceIntegrated(false);render()}break;}
+ case 'skip':if(state.tab==='active'&&state.index<state.plan.order.length){guidePlayer.stop();state.outcomes[state.index]='skipped';state.skipped++;state.index++;if(integrated)advanceIntegrated(true);render();}break;
  case 'finish':finishSafari(false);break;
  case 'end':if(confirm('End this Safari now? Remaining displays will stay unvisited.'))finishSafari(true);break;
- case 'speak':if(state.guide)guidePlayer.play(state.index,state.guideVolume/100);break;
+ case 'speak':if(state.guide&&(!integrated||navSnapshot.status==='arrived'))guidePlayer.play(state.index,state.guideVolume/100);break;
  case 'test-guide':if(state.guide)guidePlayer.play(0,state.guideVolume/100);else if($('guide-test-status'))$('guide-test-status').textContent='Enable Safari Guide audio first.';break;
  case 'stop-joke':guidePlayer.stop();break;
  case 'mute':setGuideEnabled(!state.guide);break;
@@ -773,7 +867,7 @@ if(state.reduce)splash?.classList.add('reduce-motion');
 function dismissSplash(){
  if(!splash||splash.classList.contains('splash-away'))return;
  splash.classList.add('splash-away');$('app').inert=false;
- setTimeout(()=>splash.remove(),state.reduce||motionPreference.matches?0:SPLASH_FADE_MS);
+ if(state.reduce||motionPreference.matches)queueMicrotask(()=>splash.remove());else setTimeout(()=>splash.remove(),SPLASH_FADE_MS);
 }
 const splashDeadline=setTimeout(dismissSplash,SPLASH_MAX_MS);
 try{
