@@ -1,4 +1,4 @@
-import {keyOf,labelOf,availability} from './core.js?v=0.1.28';
+import {keyOf,labelOf,availability} from './core.js?v=0.1.29';
 const validCoords=c=>Array.isArray(c)&&c.length===2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90;
 export function readBaseCamp(record){
  return record?.version===1&&record.source==='mapbox-permanent'&&typeof record.address==='string'&&record.address.trim()&&validCoords(record.coords)?{version:1,source:record.source,address:record.address,coords:record.coords.slice()}:null;
@@ -46,3 +46,4 @@ export function tripLocalDate(value,zone){
  return new Intl.DateTimeFormat('en-US',{...(validZone(zone)?{timeZone:zone}:{}),year:'numeric',month:'long',day:'numeric'}).format(new Date(value));
 }
 export function historyCounts(record){return {visited:record.stops.filter(s=>s.status==='visited').length,skipped:record.stops.filter(s=>s.status==='skipped').length,remaining:record.stops.filter(s=>s.status==='remaining').length};}
+

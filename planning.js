@@ -1,4 +1,4 @@
-import {keyOf,labelOf,coordinatesOf,distanceMiles,filterDisplays} from './core.js?v=0.1.28';
+import {keyOf,labelOf,coordinatesOf,distanceMiles,filterDisplays} from './core.js?v=0.1.29';
 export function sortPlanningRows(rows,origin,sort='nearest',must=new Set()){
  const distance=r=>origin&&coordinatesOf(r)?distanceMiles(origin,coordinatesOf(r)):null;
  const name=(a,b)=>labelOf(a).localeCompare(labelOf(b),undefined,{sensitivity:'base'})||keyOf(a).localeCompare(keyOf(b));
@@ -21,3 +21,4 @@ export function prunePlanningSelection(rows,chosen,must=new Set()){
  const keys=new Set(rows.map(keyOf));
  return new Set([...chosen,...must].filter(k=>keys.has(k)));
 }
+
