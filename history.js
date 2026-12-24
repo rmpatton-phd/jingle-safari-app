@@ -1,4 +1,4 @@
-import {keyOf,labelOf,availability} from './core.js?v=0.1.25';
+import {keyOf,labelOf,availability} from './core.js?v=0.1.26';
 const validCoords=c=>Array.isArray(c)&&c.length===2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90;
 export function readBaseCamp(record){
  return record?.version===1&&record.source==='mapbox-permanent'&&typeof record.address==='string'&&record.address.trim()&&validCoords(record.coords)?{version:1,source:record.source,address:record.address,coords:record.coords.slice()}:null;

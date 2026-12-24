@@ -1,4 +1,4 @@
-import {keyOf,labelOf,coordinatesOf,distanceMiles} from './core.js?v=0.1.25';
+import {keyOf,labelOf,coordinatesOf,distanceMiles,filterDisplays} from './core.js?v=0.1.26';
 export function sortPlanningRows(rows,origin,sort='nearest',must=new Set()){
  const distance=r=>origin&&coordinatesOf(r)?distanceMiles(origin,coordinatesOf(r)):null;
  const name=(a,b)=>labelOf(a).localeCompare(labelOf(b),undefined,{sensitivity:'base'})||keyOf(a).localeCompare(keyOf(b));
@@ -11,3 +11,13 @@ export function sortPlanningRows(rows,origin,sort='nearest',must=new Set()){
  });
 }
 
+
+// Apply the Explore filter to extras, retaining explicitly starred rows within the established scope.
+export function filterPlanningRows(rows,{filter='all',favorites=new Set(),visited=new Set(),must=new Set()}={}){
+ const matching=new Set(filterDisplays(rows,{filter,favorites,visited,must}).map(keyOf));
+ return rows.filter(r=>must.has(keyOf(r))||matching.has(keyOf(r)));
+}
+export function prunePlanningSelection(rows,chosen,must=new Set()){
+ const keys=new Set(rows.map(keyOf));
+ return new Set([...chosen,...must].filter(k=>keys.has(k)));
+}

@@ -152,7 +152,7 @@ dialog .safari-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 .trip-date,.trip-time,.trip-elapsed{margin:5px 0;overflow-wrap:anywhere}
 .trip-time{font-weight:600;color:var(--dark);font-variant-numeric:tabular-nums}
 
-/* v0.1.25: approved B4 header uses a separate sign, original Cruiser and live garland. */
+/* v0.1.26: approved B4 header uses a separate sign, original Cruiser and live garland. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .brand{gap:7px;min-height:0;max-width:620px;margin:auto}
 .brand #brand-vehicle{width:25%;max-width:142px;flex:none}
@@ -164,3 +164,7 @@ dialog .safari-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 .lodge-marker:focus-visible{outline:3px solid #ab7207;outline-offset:2px}
 .lodge-terminal{position:absolute;bottom:-13px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;color:#073c2b;background:#fffdf4;border-radius:3px;padding:0 3px;line-height:1.2;white-space:nowrap}
 .lodge-details{display:flex;align-items:center;gap:12px}.lodge-details img{width:min(34%,128px);height:auto;flex:none}.lodge-details p{overflow-wrap:anywhere;min-width:0}
+
+/* Planner uses the same filter options as Explore, with full width for long labels. */
+.planner-filter{margin-top:14px;min-width:0}
+.planner-filter select{width:100%;min-width:0;max-width:100%}
