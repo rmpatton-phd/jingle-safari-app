@@ -252,3 +252,8 @@ main:has(.navigation-screen){padding-top:8px}
  #navigation-map{height:clamp(135px,38dvh,190px)}
  #nav-guide{grid-area:guide}
 }
+
+/* v0.1.31: preserve the clipped bulb silhouette without nested filter surfaces.
+   WebKit can stall when compositing dozens of filtered HTML markers. */
+.bulb-marker,.bulb-glass{filter:none}
+.bulb-glass::after{content:"";position:absolute;inset:-1px -1px -2px;z-index:-2;background:linear-gradient(white 75%,#18352d);clip-path:polygon(29% 0,71% 0,80% 9%,91% 21%,97% 37%,96% 50%,88% 64%,72% 79%,50% 100%,28% 79%,12% 64%,4% 50%,3% 37%,9% 21%,20% 9%)}
