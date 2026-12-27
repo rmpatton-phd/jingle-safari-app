@@ -127,7 +127,7 @@ export async function mountInteractiveMap(container,points,token,oldNode,onDispl
  const sdk=await loadSDK();if(rev!==generation||!container.isConnected)return;
  if(!sdk?.supported())throw Error('Interactive maps not supported');
  const fit=fittingPoints(points,nextMode,remote);
- const m=new sdk.Map({container,accessToken:token,style:'mapbox://styles/mapbox/streets-v12',center:fit[0].coords,zoom:12,attributionControl:true,cooperativeGestures:true});
+ const m=new sdk.Map({container,accessToken:token,style:'mapbox://styles/mapbox/streets-v12',center:fit[0].coords,zoom:12,attributionControl:true,cooperativeGestures:false});
  map=m;mapNode=container;mapKey=key;mode=nextMode;
  m.addControl(new sdk.NavigationControl({showCompass:false}),'top-right');
  const bounds=new sdk.LngLatBounds();for(const p of fit)bounds.extend(p.coords);

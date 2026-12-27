@@ -253,7 +253,80 @@ main:has(.navigation-screen){padding-top:8px}
  #nav-guide{grid-area:guide}
 }
 
-/* v0.1.31: preserve the clipped bulb silhouette without nested filter surfaces.
+/* v0.2.0: preserve the clipped bulb silhouette without nested filter surfaces.
    WebKit can stall when compositing dozens of filtered HTML markers. */
 .bulb-marker,.bulb-glass{filter:none}
 .bulb-glass::after{content:"";position:absolute;inset:-1px -1px -2px;z-index:-2;background:linear-gradient(white 75%,#18352d);clip-path:polygon(29% 0,71% 0,80% 9%,91% 21%,97% 37%,96% 50%,88% 64%,72% 79%,50% 100%,28% 79%,12% 64%,4% 50%,3% 37%,9% 21%,20% 9%)}
+
+/* Map workspace. Keep map attribution clear of the independently scrolling sheet. */
+#app:has(.atlas){display:flex;flex-direction:column;height:100dvh;min-height:0;padding-bottom:var(--nav-height,76px)}
+#app:has(.atlas) header{padding-top:4px}
+#app:has(.atlas) .brand-sign{max-height:clamp(54px,10dvh,92px);width:auto;max-width:100%}
+#app:has(.atlas) .brand{min-height:0}
+main:has(.atlas){display:flex;flex-direction:column;min-height:0;flex:1;padding:0;overflow:auto}
+.atlas{display:flex;flex-direction:column;min-height:310px;flex:1;background:#edf1e6}
+.atlas .maptools{padding:6px 10px;gap:6px;background:var(--paper);margin:0}
+.maptools .field,.maptools select{margin:0;flex:1;min-width:0}
+.maptools label,.maptools small,.maptools [data-act=custom-location]{display:none}
+.maptools select{width:100%;text-overflow:ellipsis;font-weight:600}
+.maptools button{white-space:nowrap;font-size:14px;padding-inline:10px}
+.atlas .map{position:relative;display:block;flex:1;min-height:115px;border:0;border-radius:0;margin:0}
+.atlas .interactive-map{position:absolute;inset:0;height:100%;border-radius:0}
+.atlas #maperror{position:absolute;bottom:4px;background:var(--paper);padding:8px;left:8px}
+.atlas .sheet{background:var(--paper);padding:0 14px 8px;max-height:54%;overflow:auto;overscroll-behavior:contain;border-radius:18px 18px 0 0;box-shadow:0 -3px 12px #10382024;z-index:1}
+.atlas.list .sheet{height:44%}.atlas.stops .sheet{max-height:85%;height:85%}
+.atlas.route .sheet{max-height:58%}
+.sheet .handle{display:grid;place-items:center;width:100%;height:25px;min-height:25px;background:var(--paper);border:0;padding:0;touch-action:none;position:sticky;top:0;z-index:1}
+.handle span{width:42px;height:5px;background:#97aa9f;border-radius:4px}
+.sheet h3,.sheet .row{margin:0;gap:7px}
+.sheet .row{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;margin-bottom:5px}
+.sheet .row>*{min-width:0}
+.sheet .row button{flex-shrink:0}
+.sheet .row .full{flex:1}
+.sheet .endpoint{display:grid;grid-template-columns:48px 1fr auto;text-align:left;gap:8px;background:none;color:var(--green);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 0;align-items:center;font-size:14px}
+.endpoint span:last-child{font-weight:600;text-decoration:underline}
+.sheet .stopline{padding:9px 0;border-bottom:1px solid var(--line)}
+.sheet .actions{flex-shrink:0}
+.sheet .tripbar,.tripbar{flex:1;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.sheet .tripbar{margin:0}
+.tripbar button:first-child{border:0;text-align:left;padding:4px;background:transparent;color:var(--green);flex-shrink:1}
+.tripbar small{font-weight:400;display:block}
+.list .tripbar,.stops .tripbar{position:sticky;bottom:-8px;padding:8px 0;background:var(--paper)}
+.sheet summary{padding:8px;color:#874612;cursor:pointer}
+.sheet select,.sheet input{margin:3px 0;min-width:0}
+.sheet .display .actions{flex-wrap:wrap;max-width:96px}
+@media(max-width:370px){.atlas .sheet{padding-inline:8px}.sheet button{font-size:14px;padding-inline:8px}.sheet .tripbar{font-size:13px}}
+@media(max-height:530px){#app:has(.atlas) header{padding-top:0}.atlas{min-height:350px}}
+
+#app:has(.atlas) .brand-sign{min-width:164px}
+.atlas .sheet small{display:block}
+.atlas.list .sheet{height:56%;max-height:56%}
+.atlas.list.expanded .sheet{height:84%;max-height:84%}
+.atlas .sheet .display{padding:10px 3px}
+.atlas .sheet .display .location-status{display:none}
+.atlas .sheet .display .actions{max-width:136px;gap:3px}
+.atlas .sheet .display .actions .iconbtn{width:42px}
+.atlas .sheet .display .actions .must-selected,.atlas .safari-map-pin:not(.bulb-marker,.cluster-marker,.lodge-marker,.gps-marker,.terminal){background:#075037;color:#fff}
+.atlas.list .sheet,.atlas.stops .sheet{scroll-padding-block:28px 76px}
+.atlas .sheet .tripbar{border-top:1px solid var(--line)}
+.atlas.mini .tripbar{border:0}
+@media(max-width:370px){.atlas .sheet .display .actions{max-width:91px}.atlas.list .sheet{height:63%;max-height:63%}}
+@media(max-height:530px){.atlas .map{min-height:120px}.atlas{min-height:500px}}
+
+#app:has(.atlas) .brand-title{width:auto;max-width:63%}
+#app:has(.atlas) .brand-sign{width:auto;max-width:100%;height:auto}
+@media(min-width:590px) and (max-height:530px){
+ #app:has(.atlas) .brand #brand-vehicle{width:80px}
+ #app:has(.atlas) .brand-sign{height:56px}
+ #app:has(.atlas) .lights{height:30px;margin-top:2px}
+ #app:has(.atlas) main{overflow:auto}
+ .atlas{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,49%);grid-template-rows:auto minmax(0,1fr);min-height:0}
+ .atlas .maptools{grid-column:1;grid-row:1;min-width:0;padding-inline:4px}
+ .atlas .maptools button{padding-inline:6px}
+ .atlas .map{grid-column:1;grid-row:2;min-height:0}
+ .atlas.route .map{grid-row:1/3}
+ .atlas .sheet,.atlas.list .sheet,.atlas.list.expanded .sheet,.atlas.stops .sheet,.atlas.route .sheet{
+  grid-column:2;grid-row:1/3;min-width:0;min-height:0;max-height:100%;height:100%;padding-inline:8px;border-radius:0}
+ .atlas .handle{height:18px;min-height:18px}
+ .atlas .sheet .tripbar button{font-size:14px;padding-inline:8px}
+}
