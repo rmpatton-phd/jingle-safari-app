@@ -330,3 +330,21 @@ main:has(.atlas){display:flex;flex-direction:column;min-height:0;flex:1;padding:
  .atlas .handle{height:18px;min-height:18px}
  .atlas .sheet .tripbar button{font-size:14px;padding-inline:8px}
 }
+
+.nav-sound{display:grid;gap:4px;align-self:center}
+.nav-sound button{width:62px;display:grid;place-items:center;padding:3px;min-height:44px}
+.nav-sound [aria-pressed=true]{color:#ffe1a5;border-color:#ffe1a5}
+.voice-panel small{display:block;margin:9px 0;line-height:1.4}
+.voice-panel #voice-test-status{font-size:14px;margin:10px 0}
+.sheet [data-act=nav-audio]{margin:6px 0}
+@media(max-height:530px) and (orientation:landscape){.nav-sound{grid-template-columns:44px 57px}.nav-sound button{width:100%}}
+
+#nav-audio-warning:empty{display:none}
+#nav-audio-warning{font-weight:600;line-height:1.3;background:#ffe4a6;color:#382709;border-radius:8px;padding:6px 9px;font-size:13px}
+@media(orientation:portrait) and (max-height:760px){
+ #navigation-map{height:clamp(180px,26dvh,198px)}
+ .nav-destination{padding:8px}
+ .navigation-screen .fm-card{margin:5px 0}
+ .nav-metrics{margin-top:5px;padding-top:5px}
+ .nav-visit-count{padding:1px}
+}

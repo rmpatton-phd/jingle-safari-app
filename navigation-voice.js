@@ -1,20 +1,76 @@
-// Separate local speech queue. No third-party TTS or persisted route data.
-export function createNavigationVoice({synth=()=>globalThis.speechSynthesis,makeUtterance=text=>new SpeechSynthesisUtterance(text),stopGuide=()=>{},onError=()=>{}}={}){
- let muted=false,serial=0,busy=false;
- function cancel(){serial++;busy=false;try{synth()?.cancel();}catch{}}
- function speak(text,{priority=true}={}){
-  if(muted||!text||(!priority&&busy))return false;
-  try{
-   const engine=synth();if(!engine){onError();return false;}
-   if(priority)cancel();
-   stopGuide();const id=++serial,u=makeUtterance(text);
-   u.lang='en-US';u.rate=1;
-   // Prefer local voices and never explicitly request a network voice.
-   const voices=engine.getVoices?.()||[],voice=voices.find(v=>v.localService&&v.lang==='en-US')||voices.find(v=>v.localService&&v.lang?.startsWith('en'));
-   if(voice)u.voice=voice;else if(voices.length){onError();return false;}
-   busy=true;u.onend=()=>{if(id===serial)busy=false;};u.onerror=()=>{if(id===serial){busy=false;onError();}};
-   engine.speak(u);return true;
-  }catch{busy=false;onError();return false;}
+// Local-only speech. Browser events cannot verify the selected speaker or audibility.
+export function createNavigationVoice({
+ synth=()=>globalThis.speechSynthesis,
+ makeUtterance=text=>new SpeechSynthesisUtterance(text),
+ stopGuide=()=>{},onError=()=>{},onStatus=()=>{},
+ schedule=setTimeout,unschedule=clearTimeout
+}={}){
+ let muted=false,current=null;
+ const voicesOf=engine=>engine.getVoices?.()||[];
+ function prepare(){
+  try{voicesOf(synth());}catch{} // Encourage asynchronous voice discovery before departure.
  }
- return {speak,cancel,get muted(){return muted},get busy(){return busy},setMuted(v){muted=!!v;if(muted)cancel();}};
+ function release(job){
+  if(current!==job)return;
+  current=null;
+  unschedule(job.timer);
+  job.engine?.removeEventListener?.('voiceschanged',job.ready);
+ }
+ function cancel(){
+  const job=current;if(!job)return;
+  release(job);
+  if(job.utterance)try{job.engine.cancel();}catch{}
+  onStatus('cancelled',job.kind);
+ }
+ function speak(text,{priority=true,kind='direction'}={}){
+  if(!text||(muted&&kind!=='test')||(!priority&&current))return false;
+  if(current)cancel();
+  const job=current={kind};
+  function fail(message){
+   if(current!==job)return false;
+   release(job);
+   if(job.utterance)try{job.engine.cancel();}catch{}
+   onError(message,kind);return false;
+  }
+  function begin(){
+   if(current!==job||job.utterance)return false;
+   try{
+    const engine=job.engine,voices=voicesOf(engine);
+    const local=voices.filter(v=>v.localService&&/^en([-_]|$)/i.test(v.lang));
+    const voice=local.find(v=>/^en[-_]US$/i.test(v.lang))||local[0];
+    if(!voice){
+     if(!engine.addEventListener)return fail('No local English voice available.');
+     if(!job.ready){
+      job.ready=begin;
+      engine.addEventListener('voiceschanged',job.ready);
+      job.timer=schedule(()=>fail('No local English voice available.'),2500);
+     }
+     return true;
+    }
+    unschedule(job.timer);
+    if(job.ready)engine.removeEventListener?.('voiceschanged',job.ready);
+    const u=job.utterance=makeUtterance(text);
+    u.voice=voice;u.lang=voice.lang;u.rate=1;u.volume=1;
+    u.onstart=()=>{
+     if(current!==job)return;
+     unschedule(job.timer);
+     job.timer=schedule(()=>fail('Voice playback stalled.'),Math.max(15000,text.length*160));
+     onStatus('started',kind);
+    };
+    u.onend=()=>{if(current===job){release(job);onStatus('ended',kind);}};
+    u.onerror=()=>fail('Voice playback failed.');
+    job.timer=schedule(()=>fail('Voice did not start.'),4500);
+    if(engine.paused)engine.resume?.();
+    engine.speak(u);
+    return true;
+   }catch{return fail('Voice playback failed.');}
+  }
+  try{
+   job.engine=synth();
+   if(!job.engine)return fail('Speech is unavailable on this device.');
+   stopGuide();onStatus('pending',kind);
+   return begin();
+  }catch{return fail('Voice playback failed.');}
+ }
+ return {prepare,speak,cancel,get kind(){return current?.kind},get muted(){return muted},get busy(){return !!current},setMuted(v){muted=!!v;if(muted)cancel();}};
 }

@@ -3,11 +3,11 @@ import {readBaseCamp,sameAddress,makeSafariRecord,readSafariHistory,upsertSafari
 import {getRegions,nearbyRegions,getRegionalDisplays} from './catalog.js?v=0.1.30';
 import {columns,coordinatesOf,parseCSV,serializeCSV,addressOf,labelOf,keyOf,hash,availability,optimize,routeTotal,navURL,coordinateText,orderedRoutePoints,navigationSegments,filterDisplays,displayFilters,markerStatus,distanceMiles,formatAccuracy,headerChaseColors,fmFrequency} from './core.js?v=0.1.30';
 import {roadMatrix,loadMapConfig,roadDirections,suggestAddress,retrieveAddress,permanentAddress,navigationDirections} from './provider.js?v=0.1.30';
-import {mountInteractiveMap,unmountInteractiveMap,lodgePoint,routeTerminals,mountNavigationMap,unmountNavigationMap,updateNavigationMap} from './map.js?v=0.2.0';
+import {mountInteractiveMap,unmountInteractiveMap,lodgePoint,routeTerminals,mountNavigationMap,unmountNavigationMap,updateNavigationMap} from './map.js?v=0.2.1';
 import {vehicle,lodge} from './brand.js?v=0.1.30';
 import {jokes,createGuidePlayer,activeGuide} from './guide-player.js?v=0.1.30';
 import {createNavigationSession,formatNavDistance,maneuverSymbol,remainingPoints} from './navigation.js?v=0.1.30';
-import {createNavigationVoice} from './navigation-voice.js?v=0.1.30';
+import {createNavigationVoice} from './navigation-voice.js?v=0.2.1';
 const $=id=>document.getElementById(id),main=$('main'),dialog=$('dialog'),body=$('dialogbody');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
@@ -21,7 +21,41 @@ clearPlannerCatalog();
 const guidePlayer=createGuidePlayer({onChange:updateGuideControls});
 // Integrated navigation is session-only; no GPS trace, route or voice text is persisted.
 let integrated=null,navSnapshot={status:'locating'},navWatch=null,navTimer=null,navEpoch=0,navRequest=null,navWake=null,navKeepAwake=true,navSpeechError=false,navAutoPaused=false;
-const navVoice=createNavigationVoice({stopGuide:()=>guidePlayer.stop(),onError:()=>{navSpeechError=true;paintNavigation();}});
+function speechNotice(message){
+ const el=$('voice-test-status');if(dialog.open&&el)el.textContent=message;
+}
+const navVoice=createNavigationVoice({
+ stopGuide:()=>guidePlayer.stop(),
+ onError:message=>{
+  navSpeechError=message;
+  speechNotice(message+' Check media volume and output, then try again.');
+  paintNavigation();
+ },
+ onStatus:(phase,kind)=>{
+  if(phase==='started'||phase==='ended'){navSpeechError=false;paintNavigation();}
+  if(kind==='test')speechNotice({
+   pending:'Waiting for the device voice…',started:'Device started the voice test.',
+   ended:'Test finished. If you heard nothing, check the output and media volume below.',
+   cancelled:'Test interrupted.'
+  }[phase]);
+ }
+});
+navVoice.prepare();
+function speakerIcon(muted){
+ return '<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="'+(muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q6 7 0 14')+'"/></svg>';
+}
+function voicePanel(){
+ return '<section class="panel voice-panel"><h3>Navigation audio</h3>'+btn('Test Navigation Voice','nav-test','secondary full')+
+ '<p id="voice-test-status" role="status">'+(navVoice.muted?'Directions are muted. This test plays once without changing mute.':'Test while parked. Listen for “Jingle Safari voice test.”')+'</p>'+
+ '<small><b>Tesla speakers</b> · Select Bluetooth as the Tesla media source and choose the car as the iPhone audio output.</small>'+
+ '<small><b>FM or built-in streaming</b> · In iPhone Control Center, open the playback output menu and choose iPhone. Check media volume during the test. Keep Jingle Safari visible.</small></section>';
+}
+function repeatDirection(){
+ if(!integrated||navVoice.muted||document.hidden||navSnapshot.status!=='driving')return;
+ const {nextDistance,maneuver}=navSnapshot;
+ const distance=formatNavDistance(nextDistance).replace(' ft',' feet').replace(' mi',' miles');
+ navVoice.speak((nextDistance>=5?'In '+distance+', ':'')+maneuver.instruction);
+}
 navVoice.setMuted(read('navigationMuted',false));
 const navTargets=()=>{const p=state.plan;if(!p?.points)return [];return [...p.order.slice(state.index).map(i=>p.points[i]),...(p.end===null?[]:[p.points[p.end]])];};
 async function acquireWake(){
@@ -45,11 +79,13 @@ function resumeIntegrated(){if(!integrated)return;navAutoPaused=false;integrated
 function retryIntegrated(){if(!integrated)return;if(navSnapshot.status==='paused'){resumeIntegrated();return;}if(navWatch===null||navSnapshot.status==='gps-lost'){stopWatch();integrated.pause();integrated.resume();watchIntegrated();}else integrated.retry();paintNavigation();}
 function advanceIntegrated(skip){guidePlayer.stop();navVoice.cancel();navRequest?.abort();integrated?.advance(navTargets(),{skip});if(navSnapshot.status==='complete')stopWatch();}
 function startIntegratedNavigation(){
- stopIntegratedNavigation();navSpeechError=false;
+ stopIntegratedNavigation();
  const requestRoute=async points=>{if(state.index===0&&state.plan?.points&&distanceMiles(points[0],state.plan.points[0])>50)throw Error("You are far from the reviewed starting point. Start when you reach the Safari area or replan.");navRequest?.abort();const c=new AbortController();navRequest=c;try{return await navigationDirections(points,state.token,fetch,c.signal);}finally{if(navRequest===c)navRequest=null;}};
  integrated=createNavigationSession({requestRoute,onChange:s=>{
   const was=navSnapshot.status;navSnapshot=s;
-  if(!['driving','arrived'].includes(s.status))navVoice.cancel();
+  if(!['driving','arrived'].includes(s.status)&&
+     !(navVoice.kind==='startup'&&['locating','routing'].includes(s.status))&&
+     !(navVoice.kind==='test'&&s.status===was))navVoice.cancel();
   if(s.status==='arrived'&&was!=='arrived')guidePlayer.stop();
   if(state.tab==='active'&&$('navigation-map')){if(!s.fix&&!s.route)updateNavigationMap(s);else{void mountNavigationMap($('navigation-map'),state.token,$('navigation-map'),vehicle,s);updateNavigationMap(s);}paintNavigation();}
  },onSpeak:e=>{
@@ -60,8 +96,6 @@ function startIntegratedNavigation(){
   else if(e.kind==='arrival')navVoice.speak((r?'You are near '+labelOf(r)+'.':'You are near your final destination.')+(fm?' Tune your radio to '+fm+' FM.':''));
  }});
  integrated.setTargets(navTargets());
- // A brief voice test within the Start My Safari gesture establishes audio availability.
- if(!navVoice.muted)navVoice.speak('Safari navigation started.');
  watchIntegrated();
 }
 window.addEventListener('pagehide',()=>{if(integrated&&navSnapshot.status!=='paused')pauseIntegrated(true);});
@@ -73,11 +107,11 @@ function pendingHandoff(provider){
  return navigationSegments(provider,'',targets).map((seg,i,all)=>'<a class="btn outline full" data-nav-fallback href="'+esc(seg.url)+'" target="_blank" rel="noopener">Open '+(provider==='apple'?'Apple Maps':'Google Maps')+(all.length>1?' · segment '+(i+1):'')+'</a>').join('');
 }
 function navigationOptions(){
- modal('<h2 class="dialogtitle">Navigation options</h2><p class="muted">Use controls only when parked or as a passenger. Road signs and traffic laws take priority. Directions may be inaccurate or unavailable. Jingle Safari cannot control your vehicle.</p><div class="stack">'+pendingHandoff('apple')+pendingHandoff('google')+btn(navKeepAwake?'Turn off keep screen awake':'Keep screen awake','nav-awake','outline full')+btn('Pause navigation','nav-pause','outline full')+'</div><p class="muted">Keep Jingle Safari visible. Use iPhone speaker or select Bluetooth in the car; FM and streaming may not play phone guidance. Voice and screen wake are device-dependent.</p>');
+ modal('<h2 class="dialogtitle">Navigation options</h2>'+voicePanel()+'<p class="muted">Use controls only when parked or as a passenger. Road signs and traffic laws take priority. Directions may be inaccurate or unavailable. Jingle Safari cannot control your vehicle.</p><div class="stack">'+pendingHandoff('apple')+pendingHandoff('google')+btn(navKeepAwake?'Turn off keep screen awake':'Keep screen awake','nav-awake','outline full')+btn('Pause navigation','nav-pause','outline full')+'</div><p class="muted">Voice and screen wake are device-dependent.</p>');
 }
 function navigationScreen(){
  const p=state.plan,returning=state.index===p.order.length,r=returning?null:p.rows[p.order[state.index]];
- return '<section class="navigation-screen" aria-label="Safari navigation"><div class="nav-header"><h2>Safari Navigation</h2><div class="nav-header-actions">'+btn('Options','nav-options','outline','aria-label="Navigation options"')+btn('End Safari','end','outline danger end-safari')+'</div></div><div class="nav-map-column"><div class="nav-instruction"><div class="nav-turn" id="nav-turn" aria-hidden="true">↑</div><div class="nav-copy"><strong id="nav-distance">—</strong><span id="nav-instruction" role="status">Finding your location…</span></div>'+btn('Voice on','nav-mute','nav-mute','id="nav-mute" aria-pressed="false"')+'</div><div class="nav-recovery" id="nav-recovery" hidden>'+btn('Retry directions','nav-retry','outline full','id="nav-retry" hidden')+btn('Resume navigation','nav-resume','primary full','id="nav-resume" hidden')+'</div><div class="nav-map-wrap"><div id="navigation-map" aria-label="Live Safari map"></div><p id="navigation-map-error" hidden>Map unavailable. Use visual directions or external navigation.</p>'+btn('Recenter','nav-recenter','nav-recenter','aria-label="Recenter navigation map"')+'<p id="nav-map-status" class="nav-map-status">Waiting for GPS</p></div></div><div class="nav-destination"><small id="nav-destination-label">'+(returning?'Displays complete · Final destination':'Display '+(state.index+1)+' of '+p.order.length)+'</small><h3>'+esc(returning?(p.end===null?'All displays complete':p.endLabel):labelOf(r))+'</h3><p>'+esc(returning?'':addressOf(r))+'</p>'+(!returning?fmCard(r):'')+(!returning&&r.display_type==='neighborhood'&&r.notes?'<p class="nav-approach">'+esc(r.notes)+'</p>':'')+'<div class="nav-metrics"><div><b id="nav-to-stop">—</b><small>To destination</small></div><div><b id="nav-eta">—</b><small>Est. arrival</small></div><div><b id="nav-remaining">—</b><small>Safari left</small></div></div><p class="nav-visit-count">'+state.done+' visited · '+state.skipped+' skipped</p><p id="nav-message" class="nav-message" role="status"></p></div><div id="nav-guide" hidden>'+guideCard()+'</div></section>'+dock('<div class="row">'+btn(returning?'Finish Safari':'Mark visited & continue',returning?'finish':'visit','primary full','id="nav-advance"')+(!returning?btn('Skip','skip','outline'):'')+'</div>');
+ return '<section class="navigation-screen" aria-label="Safari navigation"><div class="nav-header"><h2>Safari Navigation</h2><div class="nav-header-actions">'+btn('Options','nav-options','outline','aria-label="Navigation options"')+btn('End Safari','end','outline danger end-safari')+'</div></div><div class="nav-map-column"><div class="nav-instruction"><div class="nav-turn" id="nav-turn" aria-hidden="true">↑</div><div class="nav-copy"><strong id="nav-distance">—</strong><span id="nav-instruction" role="status">Finding your location…</span></div>'+'<div class="nav-sound">'+btn(speakerIcon(navVoice.muted),'nav-mute','nav-mute','id="nav-mute" aria-label="Mute navigation voice"')+btn('Repeat','nav-repeat','nav-mute','id="nav-repeat" aria-label="Repeat direction" disabled')+'</div>'+'</div><div id="nav-audio-warning" role="status"></div><div class="nav-recovery" id="nav-recovery" hidden>'+btn('Retry directions','nav-retry','outline full','id="nav-retry" hidden')+btn('Resume navigation','nav-resume','primary full','id="nav-resume" hidden')+'</div><div class="nav-map-wrap"><div id="navigation-map" aria-label="Live Safari map"></div><p id="navigation-map-error" hidden>Map unavailable. Use visual directions or external navigation.</p>'+btn('Recenter','nav-recenter','nav-recenter','aria-label="Recenter navigation map"')+'<p id="nav-map-status" class="nav-map-status">Waiting for GPS</p></div></div><div class="nav-destination"><small id="nav-destination-label">'+(returning?'Displays complete · Final destination':'Display '+(state.index+1)+' of '+p.order.length)+'</small><h3>'+esc(returning?(p.end===null?'All displays complete':p.endLabel):labelOf(r))+'</h3><p>'+esc(returning?'':addressOf(r))+'</p>'+(!returning?fmCard(r):'')+(!returning&&r.display_type==='neighborhood'&&r.notes?'<p class="nav-approach">'+esc(r.notes)+'</p>':'')+'<div class="nav-metrics"><div><b id="nav-to-stop">—</b><small>To destination</small></div><div><b id="nav-eta">—</b><small>Est. arrival</small></div><div><b id="nav-remaining">—</b><small>Safari left</small></div></div><p class="nav-visit-count">'+state.done+' visited · '+state.skipped+' skipped</p><p id="nav-message" class="nav-message" role="status"></p></div><div id="nav-guide" hidden>'+guideCard()+'</div></section>'+dock('<div class="row">'+btn(returning?'Finish Safari':'Mark visited & continue',returning?'finish':'visit','primary full','id="nav-advance"')+(!returning?btn('Skip','skip','outline'):'')+'</div>');
 }
 function paintNavigation(){
  if(!integrated||!$('nav-instruction'))return;
@@ -89,8 +123,14 @@ function paintNavigation(){
  put('nav-to-stop',driving?formatNavDistance(s.remaining):arrived||done?'0 ft':'—');
  put('nav-eta',driving?new Date(Date.now()+s.seconds*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):arrived?'Now':'—');
  put('nav-remaining',driving?formatNavDistance(s.remainingSafari):arrived?'At stop':done?'0 ft':'—');
- put('nav-message',(s.message?s.message+' ':'')+(driving&&s.remainingSeconds+Math.max(0,state.plan.order.length-state.index)*state.plan.dwell*60>state.plan.budget*60?'Remaining time may exceed your original time budget. ':'')+(arrived?'Confirm your visit when parked or as a passenger. ':status==='gps-lost'?'Check location permission or use external navigation. ':status==='paused'?'Resume when ready. ':done?'Finish your Safari when ready. ':'')+(navSpeechError?'Voice unavailable; use visual guidance.':''));
- const mute=$('nav-mute');mute.textContent=navVoice.muted?'Voice off':'Voice on';mute.setAttribute('aria-pressed',String(navVoice.muted));
+ put('nav-message',(s.message?s.message+' ':'')+(driving&&s.remainingSeconds+Math.max(0,state.plan.order.length-state.index)*state.plan.dwell*60>state.plan.budget*60?'Remaining time may exceed your original time budget. ':'')+(arrived?'Confirm your visit when parked or as a passenger. ':status==='gps-lost'?'Check location permission or use external navigation. ':status==='paused'?'Resume when ready. ':done?'Finish your Safari when ready. ':''));
+ put('nav-audio-warning',navSpeechError&&!navVoice.muted?navSpeechError+' Use visual directions. Test in Options when parked.':'');
+ const mute=$('nav-mute');
+ if(mute.getAttribute('aria-pressed')!==String(navVoice.muted)){
+  mute.innerHTML=speakerIcon(navVoice.muted);mute.setAttribute('aria-pressed',String(navVoice.muted));
+  mute.title=navVoice.muted?'Unmute navigation voice':'Mute navigation voice';
+ }
+ $('nav-repeat').disabled=!driving||navVoice.muted;
  $('nav-retry').hidden=!['gps-lost','off-route','error'].includes(status);$('nav-resume').hidden=status!=='paused';$('nav-recovery').hidden=$('nav-retry').hidden&&$('nav-resume').hidden;
  $('nav-guide').hidden=!arrived;
  const advance=$('nav-advance');advance.textContent=returning?'Finish Safari':arrived?'Mark visited & continue':'Mark visited';advance.disabled=returning&&state.plan.end!==null&&!arrived&&!done&&status!=='paused';
@@ -137,6 +177,7 @@ function updateHeaderMotion(){
 }
 motionPreference.addEventListener('change',updateHeaderMotion);
 document.addEventListener('visibilitychange',updateHeaderMotion);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)navVoice.cancel();});
 updateHeaderMotion();
 const byKey=k=>(state.tab==='plan'&&state.plannerRows?.find(r=>keyOf(r)===k))||state.data.find(r=>keyOf(r)===k)||state.plannerStars?.get(k)||favoritePool().find(r=>keyOf(r)===k);
 const isVisited=r=>state.visited.has(keyOf(r)), isFavorite=r=>state.favorites.has(keyOf(r));
@@ -392,7 +433,7 @@ function resetPlan(){stopIntegratedNavigation();guidePlayer.stop();state.revisio
 function go(tab){if(state.busy)return;if(state.tab==='plan'&&tab!=='plan'&&tab!=='review'){state.plannerEpoch++;}if(tab!=='active'){stopIntegratedNavigation();guidePlayer.stop();}state.tab=tab;state.notice='';if(tab==='favorites'&&state.favStatus!=='ready'&&state.favStatus!=='loading')void refreshFavorites();else render();window.scrollTo(0,0);if(tab==='plan')void refreshPlannerLocation();if(tab==='explore'){if(state.catalogMode==='auto'&&state.catalogStatus==='idle')void loadNearby({locate:!state.regionChoice,force:true});else maybeLocate();}}
 function notify(s){state.notice=s;render()}
 function modal(html){body.innerHTML=html;if(!dialog.open)dialog.showModal();}
-dialog.addEventListener?.('close',()=>{if(dialog.open)return;clearTimeout(searchTimer);searchRev++;searchState=null;});
+dialog.addEventListener?.('close',()=>{if(dialog.open)return;if(navVoice.kind==='test')navVoice.cancel();clearTimeout(searchTimer);searchRev++;searchState=null;});
 function close(){clearTimeout(searchTimer);searchRev++;searchState=null;dialog.close();body.innerHTML='';}
 function setBusy(b){state.busy=b;render()}
 function saveLocal(){write('favorites',[...state.favorites]);write(visitKey(),[...state.visited]);}
@@ -634,7 +675,7 @@ function render(){
 }
 function activeAudioSettings(){modal('<h2 class="dialogtitle">'+esc(activeGuide.name)+' · Safari Guide Audio</h2><p>Adjust audio without ending your Safari.</p><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label for="guide-volume">Guide volume</label><input id="guide-volume" type="range" min="0" max="100" step="5" value="'+state.guideVolume+'"><small>iPhone may use system media volume instead.</small><div class="stack">'+btn('Test Guide Audio','test-guide','outline full')+btn('Stop audio','stop-joke','outline full')+'</div><p id="guide-test-status" role="status" class="muted">'+esc(guideMessage())+'</p>');}
 function settings(){
- modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.2.0 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending address searches, display coordinates, start/end coordinates and current GPS when requesting or rerouting navigation to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><h3>Base Camp (Home)</h3><p>'+esc(state.baseAddress||'Not set')+(state.baseResult?' · Saved coordinates':state.baseAddress?' · Select address':'')+'</p>'+btn('Set / change Base Camp','address','outline full','data-key="base" data-from="settings"')+(state.baseAddress?btn('Clear Base Camp','clear-base','outline danger full'):'')+'</div><div class="panel"><h3>'+esc(activeGuide.name)+' · Safari Guide Audio</h3><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label for="guide-volume">Guide volume</label><input id="guide-volume" type="range" min="0" max="100" step="5" value="'+state.guideVolume+'"><small>iPhone may use system media volume instead.</small>'+btn('Test Guide Audio','test-guide','outline full')+btn('Stop audio','stop-joke','outline full')+'<p id="guide-test-status" role="status" class="muted">'+esc(guideMessage())+'</p><small>For Tesla Bluetooth playback, select Bluetooth as the car audio source or choose iPhone speaker in Control Center while parked. FM and internal streaming may not play phone narration.</small></div><div class="panel"><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+'<div class="panel"><h3>Owner testing</h3>'+btn('Import private CSV','import','outline full')+btn('Reload nearby displays','reload-catalog','outline full')+'</div>'+(state.file?btn('Manage displays','manage','outline full'):'')+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Public regional catalogs load automatically. Private CSV imports override the catalog for this session only; export edits before reloading. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
+ modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.2.1 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending address searches, display coordinates, start/end coordinates and current GPS when requesting or rerouting navigation to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><h3>Base Camp (Home)</h3><p>'+esc(state.baseAddress||'Not set')+(state.baseResult?' · Saved coordinates':state.baseAddress?' · Select address':'')+'</p>'+btn('Set / change Base Camp','address','outline full','data-key="base" data-from="settings"')+(state.baseAddress?btn('Clear Base Camp','clear-base','outline danger full'):'')+'</div>'+voicePanel()+'<div class="panel"><h3>'+esc(activeGuide.name)+' · Safari Guide Audio</h3><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label for="guide-volume">Guide volume</label><input id="guide-volume" type="range" min="0" max="100" step="5" value="'+state.guideVolume+'"><small>iPhone may use system media volume instead.</small>'+btn('Test Guide Audio','test-guide','outline full')+btn('Stop audio','stop-joke','outline full')+'<p id="guide-test-status" role="status" class="muted">'+esc(guideMessage())+'</p><small>For Tesla Bluetooth playback, select Bluetooth as the car audio source or choose iPhone speaker in Control Center while parked. FM and internal streaming may not play phone narration.</small></div><div class="panel"><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+'<div class="panel"><h3>Owner testing</h3>'+btn('Import private CSV','import','outline full')+btn('Reload nearby displays','reload-catalog','outline full')+'</div>'+(state.file?btn('Manage displays','manage','outline full'):'')+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Public regional catalogs load automatically. Private CSV imports override the catalog for this session only; export edits before reloading. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
 }
 async function loadNearby({locate=false,regionId='',force=false}={}){
  if(state.catalogMode!=='auto'||state.busy||state.tab!=='explore')return;
@@ -841,6 +882,9 @@ document.addEventListener('click',async e=>{
  case 'nav-retry':retryIntegrated();break;
  case 'nav-resume':resumeIntegrated();break;
  case 'nav-recenter':updateNavigationMap(navSnapshot,{recenter:true});break;
+ case 'nav-test':navVoice.speak('Jingle Safari voice test. You should hear navigation directions here.',{kind:'test'});break;
+ case 'nav-repeat':repeatDirection();break;
+ case 'nav-audio':modal('<h2 class="dialogtitle">Before departure</h2>'+voicePanel());navVoice.speak('Jingle Safari voice test. You should hear navigation directions here.',{kind:'test'});break;
  case 'nav-mute':navVoice.setMuted(!navVoice.muted);write('navigationMuted',navVoice.muted);paintNavigation();break;
  case 'nav-options':navigationOptions();break;
  case 'nav-pause':pauseIntegrated();close();render();break;
@@ -999,7 +1043,7 @@ function routePanel(){
  (p?'<div class="row">'+action(trip.id?'Update':'Save','save','', 'secondary')+(useIntegrated(p)?action('Start My Safari','start','','primary full'):segments.length?handoffLink(segments[0],'Start My Safari',true):'')+'</div>':'')+
  (warnings.length?'<details><summary>'+warnings.length+' schedule alerts</summary>'+warnings.map(r=>'<p>'+esc(labelOf(r))+' · '+esc(labelStatus(r))+'</p>').join('')+'</details>':'')+
  (p?approachNotice(p):'')+
- '<label for="nav">Navigation</label><select id="nav">'+[['integrated','Jingle Safari Navigation (Beta)'],['apple','Apple Maps'],['google','Google Maps']].map(([v,l])=>'<option value="'+v+'" '+(v===state.nav?'selected':'')+'>'+l+'</option>').join('')+'</select><small>Includes the final destination and estimates 3 min per display. Use controls while parked or as a passenger.</small>';
+ '<label for="nav">Navigation</label><select id="nav">'+[['integrated','Jingle Safari Navigation (Beta)'],['apple','Apple Maps'],['google','Google Maps']].map(([v,l])=>'<option value="'+v+'" '+(v===state.nav?'selected':'')+'>'+l+'</option>').join('')+'</select>'+(state.nav==='integrated'?btn('Test Navigation Voice','nav-audio','outline full'):'')+'<small>Includes the final destination and estimates 3 min per display. Use controls while parked or as a passenger.</small>';
 }
 
 function atlas(fav=false){
@@ -1056,14 +1100,16 @@ async function tripAction(a,k,b,r){
   close();materialize();recordSafari('saved');trip.name=state.safariName;trip.id=state.historyId;rememberTrip();
   return notify(state.storageError?'Storage unavailable. Keep the app open.':'Safari saved on this device.');
  case 'start':{
-  if(!trip.route||!linked())return;
+  if(!trip.route||!linked()||!allowDeparture())return;
+  // Invoke speech synchronously from the tap, before awaiting the iPhone GPS refresh.
+  navSpeechError=false;
+  navVoice.speak('Preparing Safari navigation.',{kind:'startup'});
   if(trip.from==='gps'){
    state.busy=true;render();
    let pos;
-   try{pos=await gps(true);}catch(e){trip.error=e.message;trip.route=null;return;}finally{setBusy(false);}
-   if(distanceMiles(pos,trip.route.points[0])>0.15){await showTrip();return notify('Your location changed. Check the updated route and tap Start again.');}
+   try{pos=await gps(true);}catch(e){navVoice.cancel();trip.error=e.message;trip.route=null;return;}finally{setBusy(false);}
+   if(distanceMiles(pos,trip.route.points[0])>0.15){navVoice.cancel();await showTrip();return notify('Your location changed. Check the updated route and tap Start again.');}
   }
-  if(!allowDeparture())return;
   materialize();state.tab='review';beginSafari();startIntegratedNavigation();go('active');return;
  }
  }
