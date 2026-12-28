@@ -1,5 +1,9 @@
 // Local-only speech. Browser events cannot verify the selected speaker or audibility.
+export const voiceKey=v=>JSON.stringify([v.voiceURI||'',v.name||'',v.lang]);
+export const englishVoices=voices=>voices.filter(v=>v.localService&&/^en([-_]|$)/i.test(v.lang));
+export const speeds=[0.75,0.9,1,1.1,1.25];
 export function createNavigationVoice({
+ preferences=()=>({}),
  synth=()=>globalThis.speechSynthesis,
  makeUtterance=text=>new SpeechSynthesisUtterance(text),
  stopGuide=()=>{},onError=()=>{},onStatus=()=>{},
@@ -36,8 +40,9 @@ export function createNavigationVoice({
    if(current!==job||job.utterance)return false;
    try{
     const engine=job.engine,voices=voicesOf(engine);
-    const local=voices.filter(v=>v.localService&&/^en([-_]|$)/i.test(v.lang));
-    const voice=local.find(v=>/^en[-_]US$/i.test(v.lang))||local[0];
+    const local=englishVoices(voices);
+    const {key,rate}=preferences();
+    const voice=local.find(v=>voiceKey(v)===key)||local.find(v=>/^en[-_]US$/i.test(v.lang))||local[0];
     if(!voice){
      if(!engine.addEventListener)return fail('No local English voice available.');
      if(!job.ready){
@@ -50,7 +55,7 @@ export function createNavigationVoice({
     unschedule(job.timer);
     if(job.ready)engine.removeEventListener?.('voiceschanged',job.ready);
     const u=job.utterance=makeUtterance(text);
-    u.voice=voice;u.lang=voice.lang;u.rate=1;u.volume=1;
+    u.voice=voice;u.lang=voice.lang;u.rate=speeds.includes(rate)?rate:1;u.volume=1;
     u.onstart=()=>{
      if(current!==job)return;
      unschedule(job.timer);

@@ -360,3 +360,6 @@ main:has(.atlas){display:flex;flex-direction:column;min-height:0;flex:1;padding:
 
 /* D-126: compact, accessible recenter control in the map toolbar. */
 .maptools [data-act=locate].iconbtn{flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0;font-size:24px;line-height:1;}
+
+.voice-panel select{display:block;width:100%;min-width:0;max-width:100%;min-height:44px;margin:5px 0 12px;text-overflow:ellipsis}
+.voice-panel #nav-availability:empty{display:none}
