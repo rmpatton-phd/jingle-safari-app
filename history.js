@@ -47,3 +47,9 @@ export function tripLocalDate(value,zone){
 }
 export function historyCounts(record){return {visited:record.stops.filter(s=>s.status==='visited').length,skipped:record.stops.filter(s=>s.status==='skipped').length,remaining:record.stops.filter(s=>s.status==='remaining').length};}
 
+
+// A favorite is a flag on the original plan or trip, not a duplicate record.
+export function sortFavoriteSafaris(records){
+ const stamp=r=>Date.parse((r.kind==='saved'?savedSafariTiming(r).stamp:historyTiming(r).end)||r.date)||0;
+ return records.filter(r=>r.favorite===true).sort((a,b)=>stamp(b)-stamp(a));
+}

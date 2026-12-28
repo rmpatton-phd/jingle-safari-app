@@ -348,3 +348,8 @@ main:has(.atlas){display:flex;flex-direction:column;min-height:0;flex:1;padding:
  .nav-metrics{margin-top:5px;padding-top:5px}
  .nav-visit-count{padding:1px}
 }
+
+/* History and favorite trip cards use the same heart as saved plans. */
+.history-safari-actions{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 44px;gap:6px;align-items:stretch}
+.history-safari-actions button{width:100%;min-width:0;min-height:44px;padding:6px 4px;white-space:normal;overflow-wrap:normal;font-size:clamp(13px,3.6vw,16px);line-height:1.15}
+.history-safari-actions .iconbtn{height:auto;font-size:24px;display:grid;place-items:center}
