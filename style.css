@@ -357,3 +357,6 @@ main:has(.atlas){display:flex;flex-direction:column;min-height:0;flex:1;padding:
 .history-safari-actions .danger{color:#a91e34}
 .delete-safari-actions .delete-confirm{background:#a91e34;color:#fff;border-color:#a91e34}
 .delete-safari-actions button{min-height:44px}
+
+/* D-126: compact, accessible recenter control in the map toolbar. */
+.maptools [data-act=locate].iconbtn{flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0;font-size:24px;line-height:1;}

@@ -1,5 +1,5 @@
 // Mapbox GL JS is loaded only after explicit user action and consent.
-let loading, map, mapNode, mapKey, mode, markers=[], generation=0, exploration=null;
+let loading, map, mapNode, mapKey, mode, markers=[], generation=0, exploration=null, activeCameraKey=null, exploreCamera=null, exploreMoved=false;
 export const lodgePoint=(coords,number)=>({coords,status:'lodge',label:'Jingle Lodge · Base Camp (Home)'+(number?' · '+({'S':'Start','E':'End','S/E':'Start and end'})[number]:''),...(number?{number}:{})});
 export function routeTerminals(p){
  const loop=p.end===0||p.startBase&&p.endBase&&p.end!=null&&p.points[0].every((v,i)=>v===p.points[p.end][i]);
@@ -34,7 +34,8 @@ function loadSDK(){
  });
  return loading;
 }
-export function unmountInteractiveMap(){generation++;exploration=null;for(const marker of markers)marker.remove();markers=[];if(map)map.remove();map=null;mapNode=null;mapKey=null;mode=null;}
+function rememberExploreCamera(){if(mode!=='explore'||!map||!map.getCenter)return;const c=map.getCenter();const zoom=map.getZoom();if(Number.isFinite(c?.lng)&&Number.isFinite(c?.lat)&&Number.isFinite(zoom))exploreCamera={key:activeCameraKey,center:[c.lng,c.lat],zoom,moved:exploreMoved};}
+export function unmountInteractiveMap(){rememberExploreCamera();generation++;exploration=null;for(const marker of markers)marker.remove();markers=[];if(map)map.remove();map=null;mapNode=null;mapKey=null;mode=null;}
 function updateMarkers(sdk,m,points,onDisplay,vehicle,lodge,onLodge){
  for(const marker of markers)marker.remove();markers=[];
  for(const p of points){
@@ -75,7 +76,7 @@ function expandCluster(m,p){
  if(!e||e.revision!==p.revision||!source)return;
  source.getClusterExpansionZoom(p.id,(err,zoom)=>{
   if(err||m!==map||exploration!==e||e.revision!==p.revision||!Number.isFinite(zoom))return;
-  m.easeTo({center:p.coords,zoom:Math.min(22,Math.max(m.getZoom()+1,zoom)),duration:350});
+  exploreMoved=true;m.easeTo({center:p.coords,zoom:Math.min(22,Math.max(m.getZoom()+1,zoom)),duration:350});
  });
 }
 function syncClusters(sdk,m){
@@ -115,20 +116,38 @@ function setMapPoints(sdk,m,points,onDisplay,vehicle,lodge,onLodge,mode){
  if(mode==='explore')setExplorePoints(sdk,m,points,onDisplay,vehicle,lodge,onLodge);
  else updateMarkers(sdk,m,points,onDisplay,vehicle,lodge,onLodge);
 }
-export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null,{mode:nextMode='review',recenter=false,remote=false,vehicle='',lodge='',onLodge=()=>{}}={}){
- const key=JSON.stringify([points,geometry]);
- if(map&&oldNode===mapNode&&mode===nextMode&&(nextMode==='explore'||mapKey===key)){
-  container.replaceWith(mapNode);map.resize();
-  if(mapKey!==key){const hadGPS=markers.some(x=>x.getElement?.().classList.contains('gps-marker'));setMapPoints(window.mapboxgl,map,points,onDisplay,vehicle,lodge,onLodge,nextMode);mapKey=key;if(!hadGPS&&points.some(p=>p.status==='gps')&&!recenter){const bounds=new window.mapboxgl.LngLatBounds();fittingPoints(points,nextMode,remote).forEach(p=>bounds.extend(p.coords));map.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});}}
-  if(recenter){if(remote&&points.length){const fit=fittingPoints(points,nextMode,remote);const bounds=new window.mapboxgl.LngLatBounds();fittingPoints(points,nextMode,remote).forEach(p=>bounds.extend(p.coords));if(fit.length>1)map.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});else map.easeTo({center:fit[0].coords,zoom:12,duration:0});}else{const gps=points.find(p=>p.status==='gps');if(gps)map.easeTo({center:gps.coords,zoom:Math.max(12,map.getZoom()),duration:0});}}
+// Explore camera is session-local, separate from marker data and route previews.
+function applyExploreIntent(sdk,m,points,remote,intent){
+ if(intent==='gps'){
+  const gps=points.find(p=>p.status==='gps');
+  if(gps)m.easeTo({center:gps.coords,zoom:Math.max(12,m.getZoom()),duration:0});
   return;
  }
- unmountInteractiveMap();if(!points?.length)return;const rev=generation;
+ if(intent!=='fit'||exploreMoved)return;
+ const fit=fittingPoints(points,'explore',remote);
+ if(fit.length>1){const b=new sdk.LngLatBounds();fit.forEach(p=>b.extend(p.coords));m.fitBounds(b,{padding:45,maxZoom:15,duration:0});}
+ else if(fit.length===1)m.easeTo({center:fit[0].coords,zoom:12,duration:0});
+}
+export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null,{mode:nextMode='review',recenter=null,cameraKey=0,remote=false,vehicle='',lodge='',onLodge=()=>{}}={}){
+ const key=JSON.stringify([points,geometry]);
+ if(map&&oldNode===mapNode&&mode===nextMode&&(nextMode==='explore'?activeCameraKey===cameraKey:mapKey===key)){
+  container.replaceWith(mapNode);map.resize();
+  if(mapKey!==key){setMapPoints(window.mapboxgl,map,points,onDisplay,vehicle,lodge,onLodge,nextMode);mapKey=key;}
+  if(nextMode==='explore'&&recenter)applyExploreIntent(window.mapboxgl,map,points,remote,recenter);
+  return;
+ }
+ unmountInteractiveMap();
+ const saved=nextMode==='explore'&&exploreCamera?.key===cameraKey?exploreCamera:null;
+ if(!points?.length&&!saved)return;
+ const rev=generation;
  const sdk=await loadSDK();if(rev!==generation||!container.isConnected)return;
  if(!sdk?.supported())throw Error('Interactive maps not supported');
  const fit=fittingPoints(points,nextMode,remote);
- const m=new sdk.Map({container,accessToken:token,style:'mapbox://styles/mapbox/streets-v12',center:fit[0].coords,zoom:12,attributionControl:true,cooperativeGestures:false});
- map=m;mapNode=container;mapKey=key;mode=nextMode;
+ const m=new sdk.Map({container,accessToken:token,style:'mapbox://styles/mapbox/streets-v12',center:saved?.center||fit[0].coords,zoom:saved?.zoom??12,attributionControl:true,cooperativeGestures:false});
+ map=m;mapNode=container;mapKey=key;mode=nextMode;activeCameraKey=cameraKey;exploreMoved=!!saved?.moved;
+ if(nextMode==='explore'){
+  for(const event of ['movestart','zoomstart','dragstart','rotatestart','pitchstart'])m.on(event,e=>{if(m===map&&e?.originalEvent)exploreMoved=true;});
+ }
  m.addControl(new sdk.NavigationControl({showCompass:false}),'top-right');
  const bounds=new sdk.LngLatBounds();for(const p of fit)bounds.extend(p.coords);
  setMapPoints(sdk,m,points,onDisplay,vehicle,lodge,onLodge,nextMode);
@@ -140,7 +159,9 @@ export async function mountInteractiveMap(container,points,token,oldNode,onDispl
    m.addLayer({id:'safari-road-route',type:'line',source:'safari-road',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#276fc0','line-width':5}});
   }catch{const err=document.getElementById('maperror');if(err){err.textContent='Route line unavailable. Use the ordered stops below.';err.hidden=false;}}});
  }
- if(fit.length>1)m.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});
+ if(nextMode==='explore'&&recenter==='gps')applyExploreIntent(sdk,m,points,remote,recenter);
+ else if(!saved&&fit.length>1)m.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});
+ else if(nextMode==='explore'&&recenter==='fit')applyExploreIntent(sdk,m,points,remote,recenter);
  m.on('error',()=>{if(m===map){const err=document.getElementById('maperror');if(err)err.hidden=false;}});
 }
 
