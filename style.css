@@ -363,3 +363,35 @@ main:has(.atlas){display:flex;flex-direction:column;min-height:0;flex:1;padding:
 
 .voice-panel select{display:block;width:100%;min-width:0;max-width:100%;min-height:44px;margin:5px 0 12px;text-overflow:ellipsis}
 .voice-panel #nav-availability:empty{display:none}
+
+/* Explore map legend: shared artwork, compact responsive layout, persistent disclosure. */
+.atlas-legend{background:var(--paper);border-bottom:1px solid var(--line);padding:0 10px 4px;flex:0 0 auto;min-width:0}
+.legend-toggle{width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 3px;border:0;background:transparent;color:var(--dark);font-size:14px;font-weight:700;text-align:left}
+.legend-chevron{font-size:18px;color:var(--green)}
+.atlas-legend .map-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 6px;margin:0 0 3px;font-size:12px;line-height:1.15;color:var(--dark)}
+.atlas-legend .map-legend[hidden]{display:none}
+.atlas-legend .map-legend>span{min-width:0;gap:4px;min-height:22px;overflow-wrap:normal}
+.atlas-legend .legend-bulb{flex:none}
+.legend-stop,.legend-fm{display:inline-grid;place-items:center;flex:none;font-style:normal;font-weight:800;line-height:1}
+.legend-stop{width:18px;height:18px;border-radius:50%;background:#075037;color:white;border:1px solid white;box-shadow:0 0 0 1px #075037;font-size:11px}
+.legend-fm{border:1px solid #174c36;border-radius:5px;background:#f6d77c;color:#103d2b;padding:3px 4px;font-size:10px}
+@media(min-width:590px) and (max-height:530px){
+ #app:has(.atlas) .brand-sign{height:48px}
+ #app:has(.atlas) .lights{height:20px}
+ .atlas:not(.route){grid-template-columns:minmax(0,1fr) minmax(310px,43%);grid-template-rows:auto auto minmax(0,1fr);min-height:0}
+ .atlas-legend{grid-column:1;grid-row:2;padding:2px 6px 4px;display:grid;grid-template-columns:50px minmax(0,1fr);align-items:center;gap:5px}
+ .atlas-legend:has(.map-legend[hidden]){grid-template-columns:1fr}
+ .atlas-legend:not(:has(.map-legend[hidden])) .legend-toggle{flex-direction:column;justify-content:center;gap:0;line-height:1.1;padding:0;font-size:12px;text-align:center}
+ .atlas-legend .map-legend{gap:2px 4px;margin:0;line-height:1.1}
+ .atlas:not(.route) .map{grid-row:3;min-height:0}
+ .atlas:not(.route) .sheet{grid-row:1/4}
+}
+
+/* Atlas navigation participates in the viewport flex layout: no stale portrait height after rotation. */
+#app:has(.atlas){padding-bottom:0}
+#app:has(.atlas)>nav{position:relative;left:auto;bottom:auto;transform:none;width:100%;flex:0 0 auto}
+@media(min-width:590px) and (max-height:530px){
+ #app:has(.atlas) .brand #brand-vehicle{width:64px}
+ #app:has(.atlas) .brand-sign{height:40px}
+ .atlas .maptools{padding-block:2px}
+}
