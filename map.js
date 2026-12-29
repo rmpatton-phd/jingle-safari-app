@@ -1,6 +1,6 @@
 // Mapbox GL JS is loaded only after explicit user action and consent.
 let loading, map, mapNode, mapKey, mode, markers=[], generation=0, exploration=null, activeCameraKey=null, exploreCamera=null, exploreMoved=false;
-export const lodgePoint=(coords,number)=>({coords,status:'lodge',label:'Jingle Lodge · Base Camp (Home)'+(number?' · '+({'S':'Start','E':'End','S/E':'Start and end'})[number]:''),...(number?{number}:{})});
+export const lodgePoint=(coords,number)=>({coords,status:'lodge',label:'Jingle Lodge · Base Camp'+(number?' · '+({'S':'Start','E':'End','S/E':'Start and end'})[number]:''),...(number?{number}:{})});
 export function routeTerminals(p){
  const loop=p.end===0||p.startBase&&p.endBase&&p.end!=null&&p.points[0].every((v,i)=>v===p.points[p.end][i]);
  const start=p.startBase?lodgePoint(p.points[0],loop?'S/E':'S'):{coords:p.points[0],label:p.startLabel,number:loop?'S/E':'S'};
@@ -128,7 +128,7 @@ function applyExploreIntent(sdk,m,points,remote,intent){
  if(fit.length>1){const b=new sdk.LngLatBounds();fit.forEach(p=>b.extend(p.coords));m.fitBounds(b,{padding:45,maxZoom:15,duration:0});}
  else if(fit.length===1)m.easeTo({center:fit[0].coords,zoom:12,duration:0});
 }
-export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null,{mode:nextMode='review',recenter=null,cameraKey=0,remote=false,vehicle='',lodge='',onLodge=()=>{}}={}){
+export async function mountInteractiveMap(container,points,token,oldNode,onDisplay,geometry=null,{mode:nextMode='review',recenter=null,cameraKey=0,baseFocus=false,remote=false,vehicle='',lodge='',onLodge=()=>{}}={}){
  const key=JSON.stringify([points,geometry]);
  if(map&&oldNode===mapNode&&mode===nextMode&&(nextMode==='explore'?activeCameraKey===cameraKey:mapKey===key)){
   container.replaceWith(mapNode);map.resize();
@@ -142,7 +142,8 @@ export async function mountInteractiveMap(container,points,token,oldNode,onDispl
  const rev=generation;
  const sdk=await loadSDK();if(rev!==generation||!container.isConnected)return;
  if(!sdk?.supported())throw Error('Interactive maps not supported');
- const fit=fittingPoints(points,nextMode,remote);
+ const camp=baseFocus&&nextMode==='explore'&&points.find(p=>p.status==='lodge');
+ const fit=camp?[camp]:fittingPoints(points,nextMode,remote);
  const m=new sdk.Map({container,accessToken:token,style:'mapbox://styles/mapbox/streets-v12',center:saved?.center||fit[0].coords,zoom:saved?.zoom??12,attributionControl:true,cooperativeGestures:false});
  map=m;mapNode=container;mapKey=key;mode=nextMode;activeCameraKey=cameraKey;exploreMoved=!!saved?.moved;
  if(nextMode==='explore'){
