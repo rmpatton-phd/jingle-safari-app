@@ -404,3 +404,13 @@ main:has(.atlas){display:flex;flex-direction:column;min-height:0;flex:1;padding:
 .atlas.route summary{font-weight:700;cursor:pointer}
 #obs-notes{width:100%;min-height:70px}
 @media(min-width:590px) and (max-height:530px){.atlas .camp-area{display:none}}
+
+.obs{display:grid;gap:12px;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+.obs .dialogtitle{font-size:1.35rem;margin:0 36px 4px 0}
+.obs .panel{padding:12px;margin:0}
+.obs h3,.obs p{margin:0 0 6px}
+.obs small{display:block;color:var(--muted);margin-bottom:6px}
+.obs-notes{white-space:pre-wrap}
+.obs-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.obs-actions button{flex:1 0 auto;min-height:44px;padding:6px;font-size:.92rem}
+#obs-notes{width:100%;min-height:5rem;resize:vertical}

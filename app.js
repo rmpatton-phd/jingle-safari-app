@@ -3,7 +3,7 @@ import {readBaseCamp,sameAddress,makeSafariRecord,readSafariHistory,upsertSafari
 import {getRegions,nearbyRegions,getRegionalDisplays} from './catalog.js?v=0.1.30';
 import {columns,coordinatesOf,parseCSV,serializeCSV,addressOf,labelOf,keyOf,hash,availability,optimize,routeTotal,navURL,coordinateText,orderedRoutePoints,navigationSegments,filterDisplays,displayFilters,markerStatus,distanceMiles,formatAccuracy,headerChaseColors,fmFrequency} from './core.js?v=0.1.30';
 import {roadMatrix,loadMapConfig,roadDirections,suggestAddress,retrieveAddress,permanentAddress,navigationDirections} from './provider.js?v=0.1.30';
-import {mountInteractiveMap,unmountInteractiveMap,lodgePoint,routeTerminals,mountNavigationMap,unmountNavigationMap,updateNavigationMap} from './map.js?v=0.2.8';
+import {mountInteractiveMap,unmountInteractiveMap,lodgePoint,routeTerminals,mountNavigationMap,unmountNavigationMap,updateNavigationMap} from './map.js?v=0.2.9';
 import {vehicle,lodge} from './brand.js?v=0.1.30';
 import {jokes,createGuidePlayer,activeGuide} from './guide-player.js?v=0.1.30';
 import {createNavigationSession,formatNavDistance,maneuverSymbol,remainingPoints} from './navigation.js?v=0.1.30';
@@ -706,7 +706,7 @@ function render(){
 }
 function activeAudioSettings(){modal('<h2 class="dialogtitle">'+esc(activeGuide.name)+' · Safari Guide Audio</h2><p>Adjust audio without ending your Safari.</p><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label for="guide-volume">Guide volume</label><input id="guide-volume" type="range" min="0" max="100" step="5" value="'+state.guideVolume+'"><small>iPhone may use system media volume instead.</small><div class="stack">'+btn('Test Guide Audio','test-guide','outline full')+btn('Stop audio','stop-joke','outline full')+'</div><p id="guide-test-status" role="status" class="muted">'+esc(guideMessage())+'</p>');}
 function settings(){
- modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.2.8 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending address searches, display coordinates, start/end coordinates and current GPS when requesting or rerouting navigation to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><h3>Base Camp</h3><p>'+esc(state.baseAddress||'Not set')+(state.baseResult?' · Saved coordinates':state.baseAddress?' · Select address':'')+'</p>'+btn('Set / change Base Camp','address','outline full','data-key="base" data-from="settings"')+(state.baseAddress?btn('Clear Base Camp','clear-base','outline danger full'):'')+'</div>'+voicePanel()+'<div class="panel"><h3>'+esc(activeGuide.name)+' · Safari Guide Audio</h3><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label for="guide-volume">Guide volume</label><input id="guide-volume" type="range" min="0" max="100" step="5" value="'+state.guideVolume+'"><small>iPhone may use system media volume instead.</small>'+btn('Test Guide Audio','test-guide','outline full')+btn('Stop audio','stop-joke','outline full')+'<p id="guide-test-status" role="status" class="muted">'+esc(guideMessage())+'</p><small>For Tesla Bluetooth playback, select Bluetooth as the car audio source or choose iPhone speaker in Control Center while parked. FM and internal streaming may not play phone narration.</small></div><div class="panel"><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+'<div class="panel"><h3>Owner testing</h3>'+btn('Import private CSV','import','outline full')+btn('Reload nearby displays','reload-catalog','outline full')+'</div>'+(state.file?btn('Manage displays','manage','outline full'):'')+(pendingRun()?btn('Resume My Safari','recover-dialog','outline full'):'')+btn('Export observations','field-export','outline full')+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Public regional catalogs load automatically. Private CSV imports override the catalog for this session only; export edits before reloading. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
+ modal('<h2 class="dialogtitle">Settings</h2><p class="muted">Jingle Safari v0.2.9 Alpha · Personal testing</p><div class="panel"><h3>Maps &amp; routing</h3><p>'+ (state.token?'Automatic planning is available.':'Automatic planning is temporarily unavailable.') +'</p><label class="check"><input id="maps-consent" type="checkbox" '+checked(state.consent)+'> Allow sending address searches, display coordinates, start/end coordinates and current GPS when requesting or rerouting navigation to Mapbox for maps and routing.</label><a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener">Mapbox privacy</a></div><div class="panel"><h3>Install Jingle Safari</h3><p>iPhone: open in Safari, tap the Page Menu (•••) or Share icon, choose Add to Home Screen and turn on Open as Web App.</p><p>Android: open in Chrome, tap the menu (⋮), then Add to Home screen or Install app.</p></div><div class="panel"><h3>Base Camp</h3><p>'+esc(state.baseAddress||'Not set')+(state.baseResult?' · Saved coordinates':state.baseAddress?' · Select address':'')+'</p>'+btn('Set / change Base Camp','address','outline full','data-key="base" data-from="settings"')+(state.baseAddress?btn('Clear Base Camp','clear-base','outline danger full'):'')+'</div>'+voicePanel()+'<div class="panel"><h3>'+esc(activeGuide.name)+' · Safari Guide Audio</h3><label class="check"><input id="guide-setting" type="checkbox" '+checked(state.guide)+'> Safari Guide audio enabled</label><label for="guide-volume">Guide volume</label><input id="guide-volume" type="range" min="0" max="100" step="5" value="'+state.guideVolume+'"><small>iPhone may use system media volume instead.</small>'+btn('Test Guide Audio','test-guide','outline full')+btn('Stop audio','stop-joke','outline full')+'<p id="guide-test-status" role="status" class="muted">'+esc(guideMessage())+'</p><small>For Tesla Bluetooth playback, select Bluetooth as the car audio source or choose iPhone speaker in Control Center while parked. FM and internal streaming may not play phone narration.</small></div><div class="panel"><label class="check"><input id="reduce-setting" type="checkbox" '+checked(state.reduce)+'> Reduce animation</label></div>'+'<div class="panel"><h3>Owner testing</h3>'+btn('Import private CSV','import','outline full')+btn('Reload nearby displays','reload-catalog','outline full')+'</div>'+(state.file?btn('Manage displays','manage','outline full'):'')+(pendingRun()?btn('Resume My Safari','recover-dialog','outline full'):'')+btn('Field Observations ('+observations().length+')','obs-open','secondary full')+btn('Export observations','field-export','outline full')+btn('Forget loaded data','forget','outline danger full')+'<p class="muted">Public regional catalogs load automatically. Private CSV imports override the catalog for this session only; export edits before reloading. Favorites and visits are stored locally. GPS and maps require HTTPS or localhost.</p>');
 }
 async function loadNearby({locate=false,regionId='',force=false,camera=null}={}){
  if(state.catalogMode!=='auto'||state.busy||state.tab!=='explore')return;
@@ -860,6 +860,7 @@ document.addEventListener('click',async e=>{
  const tab=e.target.closest('[data-tab]');if(tab){if(state.busy)return;if(state.tab==='active'){if(!confirm('End this in-progress Safari before leaving?'))return;finishSafari(true);}return tab.dataset.tab==='plan'?(state.historyFilter='saved',go('history')):go(tab.dataset.tab)}
  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,k=b.dataset.key,r=byKey(k),i=Number(b.dataset.i);
  if(state.busy)return;
+ if(a.startsWith('obs-'))return observationAction(a,i);
  if(a.startsWith('trip-'))return tripAction(a.slice(5),k,b,r);switch(a){
  case 'recover-dialog':close();return offerRecovery();
  case 'field-note':return fieldDialog();
@@ -939,7 +940,7 @@ document.addEventListener('click',async e=>{
 });
 
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='safari-name'){state.safariName=t.value;return}if(t.id==='address-query'){queueAddress(t.value);return}if(t.id==='guide-volume'){state.guideVolume=Number(t.value);write('guideVolume',state.guideVolume);return}if(t.id==='time'){state.budget=Number(t.value);$('timeout').textContent=clock(state.budget);resetPlan()}if(t.id==='startaddr'){state.start=t.value;resetPlan()}if(t.id==='endaddr'){state.end=t.value;resetPlan()}if(t.id==='search'){if(state.tab==='favorites')state.favQuery=t.value;else state.query=t.value;const pos=t.selectionStart;render();const next=$('search');if(next){next.focus({preventScroll:true});next.setSelectionRange(pos,pos);}}});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='trip-date'){trip.date=t.value||tripDay();selectDate(trip.date);rememberTrip();render();return;}if(t.id==='nav-device-voice'||t.id==='nav-rate'){
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='obs-night')return showFields(t.value);if(t.id==='trip-date'){trip.date=t.value||tripDay();selectDate(trip.date);rememberTrip();render();return;}if(t.id==='nav-device-voice'||t.id==='nav-rate'){
  if(t.id==='nav-rate')speechPrefs.rate=Number(t.value);else speechPrefs.key=t.value;
  if(navVoice.kind==='test')navVoice.cancel();
  speechNotice(write('navigationSpeech',speechPrefs)?'Updated. Test while parked.':'Storage unavailable. Changes may only last this session.');
@@ -1208,22 +1209,89 @@ function recoverRun(endNow){
 }
 function fieldStop(){const p=state.plan;return state.tab==='active'&&p&&!p.preview?p.rows[p.order[state.index]]:null}
 function fieldButton(){return fieldStop()?btn('Verify display','field-note','outline full'):''}
-function fieldDialog(){
- const r=fieldStop();if(!r)return;
- modal('<h2 class="dialogtitle">Verify display</h2><p>'+esc(labelOf(r))+'</p><div class="stack"><label>Lights<select id="obs-lights"><option>Unknown</option><option>Operating</option><option>Off</option></select></label><label>Viewing<select id="obs-mode"><option>Unknown</option><option>Drive-by</option><option>Park and view</option></select></label><label>Observed FM frequency<input id="obs-fm" inputmode="decimal" placeholder="Optional"></label><label><input type="checkbox" id="obs-location"> Location incorrect</label><label>Notes<textarea id="obs-notes" maxlength="500"></textarea></label><small>Saved on this device. Use while parked or as a passenger.</small>'+btn('Save observation','field-save','primary full')+'</div>')
+function fieldDialog(edit=null){
+ const r=edit||fieldStop();if(!r)return;
+ modal('<h2 class="dialogtitle">'+(edit?'Edit observation':'Verify display')+'</h2><p>'+esc(edit?edit.name:labelOf(r))+'</p><div class="stack"><label>Lights<select id="obs-lights"><option>Unknown</option><option>Operating</option><option>Off</option></select></label><label>Viewing<select id="obs-mode"><option>Unknown</option><option>Drive-by</option><option>Park and view</option></select></label><label>Observed FM frequency<input id="obs-fm" inputmode="decimal" placeholder="Optional"></label><label><input type="checkbox" id="obs-location"> Location incorrect</label><label>Notes<textarea id="obs-notes" maxlength="500"></textarea></label><small>Saved on this device. Use while parked or as a passenger.</small>'+btn(edit?'Save changes':'Save observation',edit?'obs-update':'field-save','primary full')+(edit?btn('Cancel','obs-back','outline full'):'')+'</div>')
+ if(edit){
+  $('obs-lights').value=r.lights;
+  $('obs-mode').value=r.viewing;
+  $('obs-fm').value=r.observedFM||'';
+  $('obs-location').checked=r.locationIncorrect;
+  $('obs-notes').value=r.notes||'';
+ }
+ dialog.scrollTop=0;
 }
-function saveField(){
- const r=fieldStop();if(!r||!$('obs-lights'))return;
+function saveField(edit=null){
+ const r=edit||fieldStop();if(!r||!$('obs-lights'))return;
  const fm=$('obs-fm').value.trim();
  if(fm&&!(Number(fm)>=87.5&&Number(fm)<=108)){alert('Enter a frequency between 87.5 and 108 MHz.');return}
- const row={id:r.display_id,name:labelOf(r),time:new Date().toISOString(),lights:$('obs-lights').value,viewing:$('obs-mode').value,listedFM:fmFrequency(r),observedFM:fm,locationIncorrect:$('obs-location').checked,notes:$('obs-notes').value.trim()};
+ const row={...(edit||{id:r.display_id,name:labelOf(r),time:new Date().toISOString(),listedFM:fmFrequency(r)}),lights:$('obs-lights').value,viewing:$('obs-mode').value,observedFM:fm,locationIncorrect:$('obs-location').checked,notes:$('obs-notes').value.trim()};
+ if(edit)return reviseObservation(row);
  if(!write('observations-v1',[...read('observations-v1',[]),row]))return alert('Could not save permanently. Check device storage.');
  close();notify('Observation saved.')
 }
-function exportField(){
- const rows=read('observations-v1',[]);if(!rows.length)return alert('No observations saved yet.');
+
+// Keep legacy records intact, including multiple visits to the same display.
+const observations=()=>read('observations-v1',[]);
+let fieldSnapshot=[],fieldNight='',fieldIndex=-1;
+function fieldTime(row){
+ const zone=/^NAS-/i.test(row.id)?'America/Chicago':/^KNO-|^LOU-|^LEX-|^RIC-|^LON-/i.test(row.id)?'America/New_York':deviceZone();
+ const date=new Date(row.time);
+ if(!Number.isFinite(+date))return {night:'unknown',stamp:'Time unavailable'};
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:zone,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',hourCycle:'h23'}).formatToParts(date);
+ const num=k=>Number(parts.find(p=>p.type===k).value);
+ const night=new Date(Date.UTC(num('year'),num('month')-1,num('day')-(num('hour')<12?1:0))).toISOString().slice(0,10);
+ return {night,stamp:date.toLocaleString('en-US',{timeZone:zone,month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'})};
+}
+function showFields(night='',message=''){
+ fieldSnapshot=observations();
+ const all=fieldSnapshot.map((row,i)=>({row,i,...fieldTime(row)})).reverse();
+ const nights=[...new Set(all.map(x=>x.night))].sort().reverse();
+ fieldNight=nights.includes(night)?night:'';
+ const shown=all.filter(x=>!fieldNight||x.night===fieldNight);
+ const options=nights.map(n=>'<option value="'+n+'" '+(n===fieldNight?'selected':'')+'>'+n+'</option>').join('');
+ const cards=shown.map(({row:r,i,stamp})=>{
+  const action=(title,key,cls='outline')=>btn(title,'obs-'+key,cls,'data-i="'+i+'" aria-label="'+title+' · '+esc(r.name)+'"');
+  return '<article class="panel obs-card"><h3>'+esc(r.name)+'</h3><small>'+esc(stamp)+'</small>'+
+   '<p><b>Lights</b> · '+esc(r.lights)+'<br><b>Viewing</b> · '+esc(r.viewing)+'</p>'+
+   '<p>Listed FM · '+esc(r.listedFM||'—')+'<br>Observed FM · '+esc(r.observedFM||'—')+'</p>'+
+   (r.locationIncorrect?'<strong class="danger">Location incorrect</strong>':'')+
+   (r.notes?'<p class="obs-notes">'+esc(r.notes)+'</p>':'')+
+   '<div class="obs-actions">'+action('Edit','edit')+action('Export','one')+action('Delete','remove','outline danger')+'</div></article>';
+ }).join('');
+ modal('<section class="obs"><h2 class="dialogtitle">Field Observations</h2>'+
+  (message?'<p role="status">'+esc(message)+'</p>':'')+
+  (all.length?'<label>Evening<select id="obs-night"><option value="">All evenings</option>'+options+'</select></label>'+
+   '<small>Local noon to noon. After midnight counts toward the previous evening.</small>'+
+   btn((fieldNight?'Export evening':'Export all')+' ('+shown.length+')','obs-batch','primary full')+
+   '<small>JSON download · Records stay on this device.</small>'+cards:
+   '<p>No observations yet. During a Safari, choose Verify display before marking a visit or skipping a stop.</p>')+
+  btn('Back to Settings','settings','outline full')+'</section>');
+ dialog.scrollTop=0;
+}
+function reviseObservation(row){
+ if(JSON.stringify(fieldSnapshot)!==JSON.stringify(observations()))return showFields(fieldNight,'Observations changed. Please try again.');
+ if(!fieldSnapshot[fieldIndex])return;
+ const next=fieldSnapshot.slice();
+ if(row)next[fieldIndex]=row;else next.splice(fieldIndex,1);
+ if(!write('observations-v1',next))return alert('Unable to save changes. Check device storage.');
+ showFields(fieldNight,row?'Changes saved.':'Observation deleted.');
+}
+function observationAction(a,i){
+ if(a==='obs-open')return showFields();
+ if(a==='obs-back')return showFields(fieldNight);
+ if(a==='obs-batch')return exportField(fieldSnapshot.filter(r=>!fieldNight||fieldTime(r).night===fieldNight),fieldNight||'all');
+ if(a==='obs-update')return saveField(fieldSnapshot[fieldIndex]);
+ const row=fieldSnapshot[i];if(!row)return;
+ fieldIndex=i;
+ if(a==='obs-one')return exportField([row],'single-'+(i+1));
+ if(a==='obs-edit')return fieldDialog(row);
+ if(a==='obs-remove'&&confirm('Delete the observation for '+row.name+' ('+fieldTime(row).stamp+')? This cannot be undone.'))reviseObservation(null);
+}
+function exportField(rows=observations(),scope='all'){
+ if(!rows.length)return alert('No observations saved yet.');
  const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));
- link.href=url;link.download='Jingle-Safari-observations-'+today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+ link.href=url;link.download='Jingle-Safari-observations-'+scope+'-'+today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 let swipeY;
 document.addEventListener('touchstart',e=>{swipeY=e.target.closest?.('.handle')?e.touches[0].clientY:null;},{passive:true});
