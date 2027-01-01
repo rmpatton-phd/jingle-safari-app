@@ -81,13 +81,19 @@ export function remainingPoints(plan,index,origin){
  if(plan.end!==null)rest.push(plan.points[plan.end]);
  return rest.every(validPoint)?[origin,...rest]:[];
 }
-export function createNavigationSession({requestRoute,onChange=()=>{},onSpeak=()=>{},now=()=>Date.now(),autoLimit=3}){
+export function createNavigationSession({requestRoute,onChange=()=>{},onSpeak=()=>{},now=()=>Date.now(),autoLimit=3,follow=false}){
  let active=true,sequence=0,route=null,legs=[],legIndex=0,targets=[],fix=null,prior=null,off=[],near=0,lastTime=-Infinity,attempts=0,lastRequest=-Infinity,pending=false,spoken=new Set(),fmSpoken=false,snapshot={status:'locating'};
  const emit=(status,extra={})=>{snapshot={status,fix,route,legIndex,attempts,...extra};onChange(snapshot);};
  const resetLeg=()=>{prior=null;off=[];near=0;spoken.clear();fmSpoken=false;};
  function invalidate(status){sequence++;pending=false;route=null;legs=[];resetLeg();emit(status);}
  async function calculate(pos,{automatic=false}={}){
   if(!active||pending||!pos||!targets.length)return;
+  if(follow){
+   const distance=metres(pos.coords,targets[0]);
+   near=distance<=Math.max(30,Math.min(55,pos.accuracy+15))?near+1:0;
+   emit(near>=2?'arrived':'following',{distance});
+   return;
+  }
   if(automatic){if(attempts>=autoLimit||now()-lastRequest<30000){emit('off-route',{message:'Route uncertain. Retry or use Apple/Google Maps when parked.'});return;}attempts++;}
   pending=true;const id=++sequence;lastRequest=now();route=null;legs=[];resetLeg();emit('routing');
   try{
@@ -131,9 +137,10 @@ export function createNavigationSession({requestRoute,onChange=()=>{},onSpeak=()
   receive(position){
    if(!active)return;
    const p=normalizeFix(position,now());
-   if(!p){fix=null;if(!['error','arrived','complete','paused'].includes(snapshot.status))emit('gps-lost');return;}
+   if(!p){fix=null;if(follow)near=0;if((follow&&snapshot.status==='arrived')||!['error','arrived','complete','paused'].includes(snapshot.status))emit('gps-lost');return;}
    if(p.time<=lastTime)return;lastTime=p.time;fix=p;
    if(snapshot.status==='paused'||snapshot.status==='complete')return;
+   if(follow){void calculate(p);return;}
    if(pending){emit('routing');return;}
    if(route)processFix(p);else if(['locating','gps-lost'].includes(snapshot.status))void calculate(p);
   },
@@ -146,8 +153,8 @@ export function createNavigationSession({requestRoute,onChange=()=>{},onSpeak=()
    else {invalidate('locating');if(fix&&now()-fix.time<=12000)void calculate(fix);}
   },
   retry(){if(!active||pending||!targets.length||now()-lastRequest<5000)return;invalidate('locating');if(fix&&now()-fix.time<=12000)void calculate(fix);},
-  gpsError(){fix=null;if(!['arrived','complete','paused','error'].includes(snapshot.status))emit('gps-lost');},
-  tick(){if(active&&fix&&now()-fix.time>12000){fix=null;if(!['arrived','complete','paused','error'].includes(snapshot.status))emit('gps-lost');}},
+  gpsError(){fix=null;if(follow)near=0;if((follow&&snapshot.status==='arrived')||!['arrived','complete','paused','error'].includes(snapshot.status))emit('gps-lost');},
+  tick(){if(active&&fix&&now()-fix.time>12000){fix=null;if(follow)near=0;if((follow&&snapshot.status==='arrived')||!['arrived','complete','paused','error'].includes(snapshot.status))emit('gps-lost');}},
   pause(){if(!active)return;fix=null;lastTime=-Infinity;invalidate('paused');},
   resume(){if(active&&snapshot.status==='paused')emit('locating');},
   stop(){active=false;sequence++;pending=false;fix=null;route=null;legs=[];}
